@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="lit" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#22c55e"/>
+      <stop offset="1" stop-color="#a3e635"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0c0a09"/>
+  <path d="M24 8v7M32 8v7M40 8v7M24 49v7M32 49v7M40 49v7M8 24h7M8 32h7M8 40h7M49 24h7M49 32h7M49 40h7" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+  <rect x="14.75" y="14.75" width="34.5" height="34.5" rx="5.5" fill="#1c1917" stroke="#44403c" stroke-width="1.5"/>
+  <!-- A skyline that doubles as a per-core CPU-load chart. -->
+  <g fill="url(#lit)">
+    <rect x="19" y="31.5" width="5" height="13" rx="1"/>
+    <rect x="26" y="24.5" width="5" height="20" rx="1"/>
+    <rect x="33" y="19.5" width="5" height="25" rx="1"/>
+    <rect x="40" y="28.5" width="5" height="16" rx="1"/>
+  </g>
+  <path fill="#0c0a09" opacity=".55" d="M20.7 34.5h1.6v1.6h-1.6zM20.7 38.5h1.6v1.6h-1.6zM27.7 30.5h1.6v1.6h-1.6zM27.7 34.5h1.6v1.6h-1.6zM27.7 38.5h1.6v1.6h-1.6zM34.7 22.5h1.6v1.6h-1.6zM34.7 26.5h1.6v1.6h-1.6zM34.7 30.5h1.6v1.6h-1.6zM34.7 34.5h1.6v1.6h-1.6zM34.7 38.5h1.6v1.6h-1.6zM41.7 34.5h1.6v1.6h-1.6zM41.7 38.5h1.6v1.6h-1.6z"/>
+</svg>
