@@ -18,7 +18,10 @@ namespace Superthread
         public bool ParallelCitizens = true;
         public bool ParallelImmaterial = true;
 
-        // 0 = automatic (logical cores / 4 - 1)
+        // Prepares vehicles for drawing on worker threads and skips redundant interface work.
+        public bool FastRendering = true;
+
+        // 0 = automatic (logical cores / 4)
         public int WorkerThreads = 0;
 
         // Metres. Tiles that run at the same time are at least one tile apart, so this must stay larger
@@ -74,12 +77,15 @@ namespace Superthread
         public int ResolveWorkerThreads()
         {
             if (WorkerThreads > 0) return Math.Min(WorkerThreads, 31);
-            // Measured on 8 cores / 16 threads (Springvalley, 138k): 3 workers already reach the speed-3 cap
-            // of 240 simulation frames/s and cost ~1% rendering FPS, while 7 workers cost far more because
-            // they compete with the main thread for cores. More workers only pay off in much bigger cities.
+            // Measured in a 138k city at 8x with FastRendering, against 3 workers on 8 cores / 16 threads:
+            // 4 simulate 8% faster for 2% of the rendering FPS, 5 simulate 13% faster for 4%. The extra
+            // worker also makes up for the ~3% that drawing twice as many frames costs the simulation.
             int logical = UnityEngine.SystemInfo.processorCount;
-            return Math.Max(1, Math.Min(15, logical / 4 - 1));
+            return Math.Max(1, Math.Min(15, logical / 4));
         }
+
+        // The main thread helps with whatever is left when it gets to the vehicles.
+        public static int ResolveRenderThreads() => UnityEngine.SystemInfo.processorCount >= 8 ? 2 : 1;
 
         public int ResolvePathfindThreads(int current)
         {

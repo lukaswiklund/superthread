@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
+using Superthread.Rendering;
 using HarmonyLib;
 using UnityEngine;
 
@@ -69,6 +70,7 @@ namespace Superthread
             PathfindThrottling.Patch(harmony);
             SimulationSpeed.Patch(harmony);
             ImmaterialStage.Patch(harmony);
+            RenderStage.Patch(harmony);
         }
 
         public static void UnpatchAll()

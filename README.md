@@ -4,7 +4,8 @@
 
 A Cities: Skylines mod that makes the simulation use more than one CPU core. In big cities the
 simulation thread is the bottleneck: it moves every car and pedestrian one after another while the
-other cores idle. This mod spreads that work across the cores and removes a pathfinding throttle.
+other cores idle. This mod spreads that work across the cores, removes a pathfinding throttle and
+raises the frame rate.
 
 ## What it does
 
@@ -20,14 +21,20 @@ other cores idle. This mod spreads that work across the cores and removes a path
 - **Lock points.** Anything that reaches further (spawning or releasing objects, buildings'
   vehicle and citizen lists, transfer offers, money, pathfinding requests) runs under one lock,
   so those calls still happen one at a time.
+- **Faster rendering.** Each frame the main thread works out which vehicles are visible, where they
+  are and how they are turned, one by one. Worker threads now do that while the main thread draws
+  what comes before the vehicles, which leaves it only the drawing itself. Hidden buttons and panels
+  also stop making the game rebuild its whole interface every frame: their changes wait up to 0.1 s.
+  In a 138k city on 8 cores the frame rate went from 98 to 184 FPS looking down on the city, from 51
+  to 66 closer in and from 44 to 49 at street level, where the scene itself costs the most.
 - **Pathfinding stalls.** The game (and TM:PE) put the simulation thread to sleep whenever a
   pathfinder has a backlog. *Balanced* (default) only backs off when far behind; *Off* never
   sleeps; *Vanilla* keeps the game's behaviour. The mod can also add pathfinding threads.
 - **Speed 3 setting.** The game runs speed 3 at 4 simulation frames per 60 Hz tick (up to 240
   frames per second). *Speed 3 runs at* can lower that to 3× speed 1 for a higher rendering frame
   rate, or raise it to 6× or 8× when the CPU can keep up. Every simulated frame also costs the
-  main thread, which renders, some work: in a 138k city, 182 simulation frames/s rendered at about 117 FPS,
-  240 at about 112 and 265 (the most that city reached at 8×) at about 113.
+  main thread, which renders, some work: in a 138k city, 180 simulation frames/s rendered at about 193 FPS,
+  240 at about 191 and 258 (the most that city reached at 8×) at about 187.
 - **Statistics window.** Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> in a city for
   simulation frames per second, the slowest managers, what runs in parallel, and an A/B benchmark
   that alternates parallel on and off and reports both rates.
@@ -45,11 +52,14 @@ other cores idle. This mod spreads that work across the cores and removes a path
 - The city-wide traffic counters CarAI updates are made atomic.
 - Land value and coverage go back to one-by-one when an unreviewed mod patches the cell calculation
   or anything it calls, or when the game's loop stops using the precalculated cells.
+- Only the main thread draws. Vehicles close to the camera, vehicles in races and vehicle types with
+  drawing code of their own still go through the game's code, and so does every vehicle when an
+  unreviewed mod patches how vehicles are drawn or when a worker fails.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 
-Every option can be changed in game. Turning both parallel options off gives the game's own
-behaviour.
+Every option can be changed in game. Turning the parallel options and *Faster rendering* off gives
+the game's own behaviour.
 
 ## Compatibility
 

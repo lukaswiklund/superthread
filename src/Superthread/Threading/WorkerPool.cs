@@ -3,15 +3,12 @@ using System.Threading;
 
 namespace Superthread.Threading
 {
-    // Fork-join pool for the simulation thread. Run() hands the same job to every worker and
-    // to the calling thread; the job itself pulls work items until none are left.
+    // Fork-join pool owned by one thread. Every worker and, from Finish(), the owner run the same
+    // job; the job itself pulls work items until none are left.
     internal sealed class WorkerPool : IDisposable
     {
-        // Workers spin this long after a job before sleeping: the next batch usually follows within
-        // the same simulation frame, and waking a sleeping thread costs tens of microseconds.
-        private const int SpinIterations = 1000;
-
         private readonly Thread[] _threads;
+        private readonly int _spinIterations;
         private readonly object _gate = new object();
         private int _generation;
         private int _running;
@@ -21,17 +18,19 @@ namespace Superthread.Threading
 
         public int Count => _threads.Length;
 
-        public WorkerPool(int count)
+        // Workers spin for spinIterations after a job before sleeping, which pays off when jobs follow
+        // each other closely: waking a sleeping thread costs tens of microseconds.
+        public WorkerPool(int count, string name, ThreadPriority priority, int spinIterations)
         {
+            _spinIterations = spinIterations;
             _threads = new Thread[count];
             for (int i = 0; i < count; i++)
             {
                 var thread = new Thread(Loop)
                 {
-                    Name = "Superthread worker " + (i + 1),
+                    Name = name + " " + (i + 1),
                     IsBackground = true,
-                    // Below the main thread, so frame rendering wins when cores are contested.
-                    Priority = ThreadPriority.BelowNormal,
+                    Priority = priority,
                 };
                 _threads[i] = thread;
                 thread.Start();
@@ -39,6 +38,12 @@ namespace Superthread.Threading
         }
 
         public void Run(Action job)
+        {
+            Start(job);
+            Finish();
+        }
+
+        public void Start(Action job)
         {
             _job = job;
             _failure = null;
@@ -48,11 +53,14 @@ namespace Superthread.Threading
                 _generation++;
                 Monitor.PulseAll(_gate);
             }
+        }
 
+        public void Finish()
+        {
             Exception own = null;
             try
             {
-                job();
+                _job();
             }
             catch (Exception e)
             {
@@ -68,7 +76,7 @@ namespace Superthread.Threading
             _job = null;
 
             var failure = own ?? _failure;
-            if (failure != null) throw new Exception("Parallel simulation job failed", failure);
+            if (failure != null) throw new Exception("Parallel job failed", failure);
         }
 
         private void Loop()
@@ -79,7 +87,7 @@ namespace Superthread.Threading
                 int spins = 0;
                 while (Thread.VolatileRead(ref _generation) == seen && !_stopping)
                 {
-                    if (++spins < SpinIterations)
+                    if (++spins < _spinIterations)
                     {
                         Thread.SpinWait(20);
                         continue;

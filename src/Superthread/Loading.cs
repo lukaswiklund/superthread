@@ -1,5 +1,6 @@
 using Superthread.Parallel;
 using Superthread.Pathfinding;
+using Superthread.Rendering;
 using Superthread.UI;
 using ICities;
 
@@ -14,6 +15,7 @@ namespace Superthread
                 return;
             PathfindThreads.Apply();
             Engine.Start();
+            RenderStage.Start();
             Overlay.Create();
             LoadNotice.Show();
         }
@@ -21,6 +23,7 @@ namespace Superthread
         public override void OnLevelUnloading()
         {
             Overlay.Destroy();
+            RenderStage.Stop();
             Engine.Stop();
         }
     }
