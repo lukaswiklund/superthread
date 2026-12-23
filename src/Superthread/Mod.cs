@@ -2,6 +2,7 @@ using System;
 using CitiesHarmony.API;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
+using Superthread.Rendering;
 using ColossalFramework;
 using ICities;
 
@@ -32,7 +33,7 @@ namespace Superthread
 
         public string Name => "Superthread";
 
-        public string Description => "Runs vehicles and pedestrians on all CPU cores and removes pathfinding stalls";
+        public string Description => "Runs vehicles and pedestrians on all CPU cores, removes pathfinding stalls and raises the frame rate";
 
         public void OnEnabled()
         {
@@ -53,6 +54,7 @@ namespace Superthread
 
         public void OnDisabled()
         {
+            RenderStage.Stop();
             Engine.Stop();
             if (HarmonyHelper.IsHarmonyInstalled) Patcher.UnpatchAll();
         }
@@ -72,6 +74,10 @@ namespace Superthread
                 index => Change(() => s.FastestSpeedFrames = SpeedValues[index]));
             parallel.AddCheckbox("Also run AI types that unknown mods patch in parallel (may cause glitches)", s.TrustUnknownPatches,
                 value => Change(() => s.TrustUnknownPatches = value, reevaluate: true));
+
+            var rendering = helper.AddGroup("Rendering");
+            rendering.AddCheckbox("Faster rendering (vehicles, buildings and roads on more cores, fewer interface rebuilds)", s.FastRendering,
+                value => Change(() => s.FastRendering = value));
 
             var pathfinding = helper.AddGroup("Pathfinding");
             pathfinding.AddDropdown("Pathfinding threads (more apply right away; fewer after a restart)", PathfindOptions,

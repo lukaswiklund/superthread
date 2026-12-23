@@ -46,7 +46,8 @@ namespace Superthread.Parallel
                 return;
             }
             int workers = Settings.Current.ResolveWorkerThreads();
-            Pool = new WorkerPool(workers);
+            // Below the main thread, so frame rendering wins when cores are contested.
+            Pool = new WorkerPool(workers, "Superthread worker", ThreadPriority.BelowNormal, spinIterations: 1000);
             SafetyPolicy.Evaluate();
             ImmaterialStage.Reset();
             s_active = true;

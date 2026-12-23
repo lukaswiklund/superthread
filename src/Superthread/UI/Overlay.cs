@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
+using Superthread.Rendering;
 using ColossalFramework;
 using UnityEngine;
 
@@ -79,6 +80,7 @@ namespace Superthread.UI
             {
                 _nextPolicyCheck = now + PolicyInterval;
                 if (Engine.Active) SafetyPolicy.Evaluate();
+                RenderStage.CheckPatches();
             }
 
             if (now - _rateStart >= 1f)

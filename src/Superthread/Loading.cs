@@ -1,6 +1,8 @@
 using Superthread.Parallel;
 using Superthread.Pathfinding;
+using Superthread.Rendering;
 using Superthread.UI;
+using CitiesHarmony.API;
 using ICities;
 
 namespace Superthread
@@ -12,15 +14,21 @@ namespace Superthread
             if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario &&
                 mode != LoadMode.LoadScenario)
                 return;
-            PathfindThreads.Apply();
             Engine.Start();
-            Overlay.Create();
+            // Without Harmony these classes cannot be loaded; the notice says that it is missing.
+            if (HarmonyHelper.IsHarmonyInstalled)
+            {
+                PathfindThreads.Apply();
+                RenderStage.Start();
+                Overlay.Create();
+            }
             LoadNotice.Show();
         }
 
         public override void OnLevelUnloading()
         {
-            Overlay.Destroy();
+            if (HarmonyHelper.IsHarmonyInstalled) Overlay.Destroy();
+            RenderStage.Stop();
             Engine.Stop();
         }
     }

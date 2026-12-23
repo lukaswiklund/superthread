@@ -1,4 +1,4 @@
-Makes the simulation use more than one CPU core. In big cities the simulation thread is the bottleneck: it moves every car and pedestrian one after another while the other cores idle. Superthread spreads that work across the cores and removes a pathfinding throttle.
+Makes the simulation use more than one CPU core. In big cities the simulation thread is the bottleneck: it moves every car and pedestrian one after another while the other cores idle. Superthread spreads that work across the cores, removes a pathfinding throttle and raises the frame rate.
 
 [b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2040656402]Harmony[/url].[/b]
 
@@ -9,6 +9,7 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 [*][b]Vehicles and pedestrians on all cores.[/b] Each frame, the vehicles and pedestrians the game would step one by one are grouped into 512 m map tiles. Tiles run on a pool of worker threads, and no two neighbouring tiles run at the same time, so everything a car or pedestrian reads and writes around itself (lanes, nearby vehicles, traffic lights) stays with one thread.
 [*][b]Land value and service coverage on all cores.[/b] The cells the game recalculates each frame are calculated on the worker threads first, and the game's loop then uses the results in its usual order.
 [*][b]Lock points.[/b] Anything that reaches further (spawning or releasing objects, buildings' vehicle and citizen lists, transfer offers, money, pathfinding requests) runs under one lock, so those calls still happen one at a time.
+[*][b]Faster rendering.[/b] Worker threads work out which vehicles, and which props and trees of buildings and roads, are visible and where, so the main thread only has to draw them, and hidden buttons and panels no longer make the game rebuild its whole interface every frame. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city and from 45 to 60 at street level.
 [*][b]Pathfinding stalls.[/b] The game (and TM:PE) put the simulation thread to sleep whenever a pathfinder has a backlog. [i]Balanced[/i] (default) only backs off when far behind; [i]Off[/i] never sleeps; [i]Vanilla[/i] keeps the game's behaviour. The mod can also add pathfinding threads.
 [*][b]Speed 3 setting.[/b] Speed 3 runs at 4× speed 1. [i]Speed 3 runs at[/i] can lower that to 3× for a higher rendering frame rate, or raise it to 6× or 8× when the CPU can keep up.
 [*][b]Statistics window.[/b] Press Ctrl+Alt+P in a city for simulation frames per second, the slowest managers, what runs in parallel, and an A/B benchmark that alternates parallel on and off and reports both rates.
@@ -18,9 +19,10 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 [list]
 [*]Only vanilla AI types whose step was checked are parallel: cars, trucks, buses, taxis, trolleybuses, trams, bicycles, city service vehicles, residents, tourists and service workers. Trains, ships, planes, large vehicles, animals and AI types from other mods keep running on the simulation thread, after the parallel tiles.
 [*]If a mod that was not reviewed patches a method on the hot path of an AI type, that type goes back to the simulation thread (listed in the statistics window and output_log.txt). The option [i]Also run AI types that unknown mods patch in parallel[/i] overrides this.
+[*]Only the main thread draws. Vehicles close to the camera and vehicle types with drawing code of their own still go through the game's code, and so do buildings and roads that have just come into view or when only a few are visible. When an unreviewed mod patches how vehicles, building props or roadside props are drawn, the game draws all of those itself.
 [*]When the parallel simulation is off, or a mod keeps part of it on one thread, a message right after loading the city says so and why.
 [/list]
-Every option can be changed in game. Turning both parallel options off gives the game's own behaviour.
+Every option can be changed in game. Turning the parallel options and [i]Faster rendering[/i] off gives the game's own behaviour.
 
 [h1]Compatibility[/h1]
 Confirmed by running these mods together in a 138k-population, 81-tile city: 19 benchmark runs at speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
