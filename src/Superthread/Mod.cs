@@ -76,7 +76,7 @@ namespace Superthread
                 value => Change(() => s.TrustUnknownPatches = value, reevaluate: true));
 
             var rendering = helper.AddGroup("Rendering");
-            rendering.AddCheckbox("Faster rendering (vehicles on more cores, fewer interface rebuilds)", s.FastRendering,
+            rendering.AddCheckbox("Faster rendering (vehicles, buildings and roads on more cores, fewer interface rebuilds)", s.FastRendering,
                 value => Change(() => s.FastRendering = value));
 
             var pathfinding = helper.AddGroup("Pathfinding");

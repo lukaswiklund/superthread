@@ -18,7 +18,7 @@ namespace Superthread
         public bool ParallelCitizens = true;
         public bool ParallelImmaterial = true;
 
-        // Prepares vehicles for drawing on worker threads and skips redundant interface work.
+        // Prepares vehicles, buildings and roads for drawing on worker threads and skips redundant interface work.
         public bool FastRendering = true;
 
         // 0 = automatic (logical cores / 4)

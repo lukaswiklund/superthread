@@ -9,19 +9,38 @@ using ThreadPriority = System.Threading.ThreadPriority;
 
 namespace Superthread.Rendering
 {
-    // Works out which vehicles are visible, and where, on worker threads while the main thread draws
-    // what comes before them. Starts when the frame's camera is known; the vehicle manager's render
-    // loop picks up the results. Only the main thread calls the drawing API.
-    internal static class RenderStage
+    // Works out what is visible, and where, on worker threads while the main thread draws what comes
+    // first. Starts when the frame's camera is known; the managers' render loops pick up the results.
+    // Only the main thread calls the drawing API.
+    internal static unsafe class RenderStage
     {
+        private enum State
+        {
+            Idle,
+            Running,
+            Done,
+        }
+
+        private static readonly Action Job = Work;
+
         private static WorkerPool s_pool;
-        private static bool s_running;
+        private static State s_state;
+        private static View s_view;
+
+        // One per thread, the main thread included.
+        private static Scenery.ItemList[] s_lists;
+        private static int s_nextList;
+
+        // Whether the workers' results can be used, after waiting for the workers if need be.
+        public static bool Ready => s_state == State.Done || (s_state == State.Running && Finish());
 
         public static void Patch(Harmony harmony)
         {
             harmony.Patch(AccessTools.Method(typeof(RenderManager), nameof(RenderManager.UpdateCameraInfo)),
                 postfix: new HarmonyMethod(typeof(RenderStage), nameof(CameraReady)) { priority = Priority.Last });
             VehicleRendering.Patch(harmony);
+            BuildingRendering.Patch(harmony);
+            RoadRendering.Patch(harmony);
             UiRendering.Patch(harmony);
         }
 
@@ -30,39 +49,67 @@ namespace Superthread.Rendering
             Stop();
             UiRendering.Prepare();
             VehicleRendering.Prepare();
-            if (!VehicleRendering.Available) return;
+            if (Scenery.Prepare())
+            {
+                BuildingRendering.Prepare();
+                RoadRendering.Prepare();
+            }
+            if (!VehicleRendering.Available && !BuildingRendering.Available && !RoadRendering.Available) return;
             // Normal priority: the jobs are short and the main thread waits for them.
             s_pool = new WorkerPool(Settings.ResolveRenderThreads(), "Superthread render worker", ThreadPriority.Normal, spinIterations: 0);
+            s_lists = new Scenery.ItemList[s_pool.Count + 1];
+            for (int i = 0; i < s_lists.Length; i++) s_lists[i] = new Scenery.ItemList();
         }
 
         public static void Stop()
         {
-            Finish();
+            if (s_state == State.Running) Finish();
+            s_state = State.Idle;
             s_pool?.Dispose();
             s_pool = null;
+            s_lists = null;
             VehicleRendering.Release();
+            BuildingRendering.Release();
+            RoadRendering.Release();
+            Scenery.Release();
         }
 
         private static void CameraReady(RenderManager __instance)
         {
-            Finish();
-            if (s_pool == null || !Settings.Current.FastRendering || !VehicleRendering.Begin(__instance.CurrentCameraInfo)) return;
-            s_running = true;
-            s_pool.Start(VehicleRendering.Work);
+            if (s_state == State.Running) Finish();
+            s_state = State.Idle;
+            if (s_pool == null || !Settings.Current.FastRendering) return;
+            s_view = new View(__instance.CurrentCameraInfo);
+            foreach (var list in s_lists) list.Count = 0;
+            s_nextList = 0;
+            if (BuildingRendering.Available) BuildingRendering.Begin();
+            if (RoadRendering.Available) RoadRendering.Begin();
+            if (VehicleRendering.Available) VehicleRendering.Begin();
+            s_state = State.Running;
+            s_pool.Start(Job);
         }
 
-        public static bool Finish()
+        private static void Work()
         {
-            if (!s_running) return false;
-            s_running = false;
+            var view = s_view;
+            var list = s_lists[Interlocked.Increment(ref s_nextList) - 1];
+            if (BuildingRendering.Available) BuildingRendering.Work(&view, list);
+            if (RoadRendering.Available) RoadRendering.Work(&view, list);
+            if (VehicleRendering.Available) VehicleRendering.Work(&view);
+        }
+
+        private static bool Finish()
+        {
             try
             {
                 s_pool.Finish();
+                s_state = State.Done;
                 return true;
             }
             catch (Exception e)
             {
-                Log.Exception("Parallel rendering failed; the game draws vehicles itself from now on", e);
+                Log.Exception("Parallel rendering failed; the game draws everything itself from now on", e);
+                s_state = State.Idle;
                 s_pool.Dispose();
                 s_pool = null;
                 return false;

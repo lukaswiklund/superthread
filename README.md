@@ -22,11 +22,12 @@ raises the frame rate.
   vehicle and citizen lists, transfer offers, money, pathfinding requests) runs under one lock,
   so those calls still happen one at a time.
 - **Faster rendering.** Each frame the main thread works out which vehicles are visible, where they
-  are and how they are turned, one by one. Worker threads now do that while the main thread draws
-  what comes before the vehicles, which leaves it only the drawing itself. Hidden buttons and panels
-  also stop making the game rebuild its whole interface every frame: their changes wait up to 0.1 s.
-  In a 138k city on 8 cores the frame rate went from 98 to 184 FPS looking down on the city, from 51
-  to 66 closer in and from 44 to 49 at street level, where the scene itself costs the most.
+  are and how they are turned, one by one. It also goes through every prop and tree of every nearby
+  building and road, most of which turn out to be too far away to draw. Worker threads now do that
+  while the main thread draws other things, which leaves it only the drawing itself. Hidden buttons
+  and panels also stop making the game rebuild its whole interface every frame: their changes wait up
+  to 0.1 s. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city,
+  from 57 to 76 closer in and from 45 to 60 at street level.
 - **Pathfinding stalls.** The game (and TM:PE) put the simulation thread to sleep whenever a
   pathfinder has a backlog. *Balanced* (default) only backs off when far behind; *Off* never
   sleeps; *Vanilla* keeps the game's behaviour. The mod can also add pathfinding threads.
@@ -53,8 +54,11 @@ raises the frame rate.
 - Land value and coverage go back to one-by-one when an unreviewed mod patches the cell calculation
   or anything it calls, or when the game's loop stops using the precalculated cells.
 - Only the main thread draws. Vehicles close to the camera, vehicles in races and vehicle types with
-  drawing code of their own still go through the game's code, and so does every vehicle when an
-  unreviewed mod patches how vehicles are drawn or when a worker fails.
+  drawing code of their own still go through the game's code. So do buildings and roads that have just
+  come into view, buildings with event billboards or sports team ads in view, and roads whose width or
+  tilt Node Controller has changed. When an unreviewed mod patches how vehicles, building props or
+  roadside props are drawn, the game draws all of those itself, and it draws everything itself when a
+  worker fails.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 

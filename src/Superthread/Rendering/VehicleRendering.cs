@@ -47,25 +47,6 @@ namespace Superthread.Rendering
             public Vector4 Linear;
         }
 
-        private struct View
-        {
-            public Vector3 Position;
-            public Vector3 Forward;
-            public Vector3 Min;
-            public Vector3 Max;
-            public Vector3 ShadowOffset;
-            public float Height;
-            public float MinRenderDistance;
-            public float ReferenceTimer;
-            public float DayLight;
-            public int LayerMask;
-            public int UndergroundMask;
-            public bool Effects;
-
-            // Normal and distance of the six sides of what the camera sees.
-            public fixed float Planes[24];
-        }
-
         private static readonly Type[] BodyMatrixArguments =
         {
             typeof(Vehicle.Flags), typeof(Vector3).MakeByRefType(), typeof(Quaternion).MakeByRefType(),
@@ -86,10 +67,7 @@ namespace Superthread.Rendering
         private static VehicleAI[] s_plainAIs;
 
         private static Vehicle[] s_vehicles;
-        private static View s_view;
         private static int s_next;
-
-        public static readonly Action Work = ProcessChunks;
 
         public static bool Available { get; private set; }
 
@@ -166,51 +144,15 @@ namespace Superthread.Rendering
                    type.GetMethod(nameof(VehicleAI.GetEffectMeshData)).DeclaringType == typeof(VehicleAI);
         }
 
-        public static bool Begin(RenderManager.CameraInfo camera)
+        public static void Begin()
         {
-            var vehicles = Singleton<VehicleManager>.instance;
-            s_vehicles = vehicles.m_vehicles.m_buffer;
-            if (s_vehicles.Length != s_entries.Length) return false;
-
-            var shadow = camera.m_shadowOffset;
-            var view = new View
-            {
-                Position = camera.m_position,
-                Forward = camera.m_forward,
-                Min = camera.m_bounds.min,
-                Max = camera.m_bounds.max,
-                ShadowOffset = shadow,
-                Height = camera.m_height,
-                MinRenderDistance = RenderManager.LevelOfDetailFactor * 5000f,
-                ReferenceTimer = Singleton<SimulationManager>.instance.m_referenceTimer,
-                DayLight = Singleton<RenderManager>.instance.lightSystem.DayLightIntensity,
-                LayerMask = camera.m_layerMask,
-                UndergroundMask = 1 << vehicles.m_undergroundLayer,
-                Effects = Singleton<InfoManager>.instance.CurrentMode == InfoManager.InfoMode.None,
-            };
-            SetPlane(view.Planes, camera.m_planeA);
-            SetPlane(view.Planes + 4, camera.m_planeB);
-            SetPlane(view.Planes + 8, camera.m_planeC);
-            SetPlane(view.Planes + 12, camera.m_planeD);
-            SetPlane(view.Planes + 16, camera.m_planeE);
-            SetPlane(view.Planes + 20, camera.m_planeF);
-            s_view = view;
             s_next = 0;
-            return true;
+            s_vehicles = Singleton<VehicleManager>.instance.m_vehicles.m_buffer;
+            Available = s_vehicles.Length == s_entries.Length;
         }
 
-        private static void SetPlane(float* target, Plane plane)
+        public static void Work(View* view)
         {
-            var normal = plane.normal;
-            target[0] = normal.x;
-            target[1] = normal.y;
-            target[2] = normal.z;
-            target[3] = plane.distance;
-        }
-
-        private static void ProcessChunks()
-        {
-            var view = s_view;
             var vehicles = s_vehicles;
             fixed (Vehicle* vehicle = vehicles)
             fixed (Entry* entry = s_entries)
@@ -224,7 +166,7 @@ namespace Superthread.Rendering
                     {
                         entry[id].Kind = (vehicle[id].m_flags & Vehicle.Flags.Spawned) == 0
                             ? Kind.NotSpawned
-                            : Process(&view, vehicle + id, entry + id, (ushort)id);
+                            : Process(view, vehicle + id, entry + id, (ushort)id);
                     }
                 }
             }
@@ -244,8 +186,8 @@ namespace Superthread.Rendering
 
             float maxDistance = Math.Min(Math.Max(info.m_maxRenderDistance, view->MinRenderDistance),
                 info.m_maxRenderDistance * (1f + view->Height * 0.0005f) + view->Height * 0.4f);
-            if (!InRange(view, ref from->m_position, maxDistance) ||
-                !Intersects(view, ref from->m_position, info.m_generatedInfo.m_size.z * 0.5f + 15f)) return Kind.Hidden;
+            if (!view->InRange(ref from->m_position, maxDistance) ||
+                !view->Intersects(ref from->m_position, info.m_generatedInfo.m_size.z * 0.5f + 15f)) return Kind.Hidden;
 
             var to = FrameAt(vehicle, frame - 16);
             bool underground = to->m_underground && from->m_underground;
@@ -280,11 +222,11 @@ namespace Superthread.Rendering
             entry->Overground = !underground || transition;
             entry->InfoIndex = (ushort)infoIndex;
 
-            if (InRange(view, ref entry->Position, info.m_lodRenderDistance)) return Kind.Near;
+            if (view->InRange(ref entry->Position, info.m_lodRenderDistance)) return Kind.Near;
 
             var flags = vehicle->m_flags;
             BodyMatrix(entry, (flags & Vehicle.Flags.Inverted) != 0);
-            return view->Effects && AnyEffectVisible(view, info, entry, flags, vehicle->m_flags2) ? Kind.LodWithEffects : Kind.Lod;
+            return view->Normal && AnyEffectVisible(view, info, entry, flags, vehicle->m_flags2) ? Kind.LodWithEffects : Kind.Lod;
         }
 
         private static Vehicle.Frame* FrameAt(Vehicle* vehicle, uint frame)
@@ -296,38 +238,6 @@ namespace Superthread.Rendering
                 case 2: return &vehicle->m_frame2;
                 default: return &vehicle->m_frame3;
             }
-        }
-
-        // CameraInfo.CheckRenderDistance
-        private static bool InRange(View* view, ref Vector3 point, float maxDistance)
-        {
-            float ahead = maxDistance * 0.45f;
-            float x = point.x - view->Position.x - view->Forward.x * ahead;
-            float y = point.y - view->Position.y - view->Forward.y * ahead;
-            float z = point.z - view->Position.z - view->Forward.z * ahead;
-            return x * x + y * y + z * z < maxDistance * maxDistance * 0.3025f;
-        }
-
-        // CameraInfo.Intersect
-        private static bool Intersects(View* view, ref Vector3 point, float radius)
-        {
-            var low = new Vector3(point.x - radius, point.y - radius, point.z - radius);
-            var high = new Vector3(point.x + radius, point.y + radius, point.z + radius);
-            if (view->ShadowOffset.x > 0f) high.x += view->ShadowOffset.x;
-            else low.x += view->ShadowOffset.x;
-            if (view->ShadowOffset.y > 0f) high.y += view->ShadowOffset.y;
-            else low.y += view->ShadowOffset.y;
-            if (view->ShadowOffset.z > 0f) high.z += view->ShadowOffset.z;
-            else low.z += view->ShadowOffset.z;
-            if (low.x > view->Max.x || high.x < view->Min.x || low.y > view->Max.y || high.y < view->Min.y ||
-                low.z > view->Max.z || high.z < view->Min.z) return false;
-
-            for (float* plane = view->Planes; plane < view->Planes + 24; plane += 4)
-            {
-                if (plane[3] + plane[0] * (plane[0] < 0f ? low.x : high.x) + plane[1] * (plane[1] < 0f ? low.y : high.y) +
-                    plane[2] * (plane[2] < 0f ? low.z : high.z) < 0f) return false;
-            }
-            return true;
         }
 
         private static void Interpolate(ref Vector3 p0, ref Vector3 v0, ref Vector3 p1, ref Vector3 v1, float t, out Vector3 result)
@@ -438,7 +348,7 @@ namespace Superthread.Rendering
             if (type == typeof(ParticleEffect))
             {
                 var point = new Vector3(body->m03, body->m13, body->m23);
-                return InRange(view, ref point, ((ParticleEffect)effect).m_maxVisibilityDistance) && Intersects(view, ref point, 100f);
+                return view->InRange(ref point, ((ParticleEffect)effect).m_maxVisibilityDistance) && view->Intersects(ref point, 100f);
             }
             return !s_silentEffects.Contains(type);
         }
@@ -465,7 +375,7 @@ namespace Superthread.Rendering
             return x * x + y * y + z * z < reach * reach;
         }
 
-        private static void BeforeLoop() => s_ready = RenderStage.Finish();
+        private static void BeforeLoop() => s_ready = Available && RenderStage.Ready;
 
         private static void AfterLoop() => s_ready = false;
 
@@ -551,7 +461,7 @@ namespace Superthread.Rendering
                 info.m_undergroundLodTransforms[i] = entry.Body;
                 info.m_undergroundLodLightStates[i] = light;
                 info.m_undergroundLodColors[i] = color;
-                Extend(ref info.m_undergroundLodMin, ref info.m_undergroundLodMax, ref entry.Position);
+                View.Extend(ref info.m_undergroundLodMin, ref info.m_undergroundLodMax, ref entry.Position);
                 info.m_undergroundLodCount = i + 1;
                 if (i + 1 == info.m_undergroundLodTransforms.Length) Vehicle.RenderUndergroundLod(camera, info);
             }
@@ -561,20 +471,10 @@ namespace Superthread.Rendering
                 info.m_lodTransforms[i] = entry.Body;
                 info.m_lodLightStates[i] = light;
                 info.m_lodColors[i * colorStride] = color;
-                Extend(ref info.m_lodMin, ref info.m_lodMax, ref entry.Position);
+                View.Extend(ref info.m_lodMin, ref info.m_lodMax, ref entry.Position);
                 info.m_lodCount = i + 1;
                 if (i + 1 == info.m_lodTransforms.Length) Vehicle.RenderLod(camera, info);
             }
-        }
-
-        private static void Extend(ref Vector3 min, ref Vector3 max, ref Vector3 point)
-        {
-            if (point.x < min.x) min.x = point.x;
-            if (point.y < min.y) min.y = point.y;
-            if (point.z < min.z) min.z = point.z;
-            if (point.x > max.x) max.x = point.x;
-            if (point.y > max.y) max.y = point.y;
-            if (point.z > max.z) max.z = point.z;
         }
     }
 }
