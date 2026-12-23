@@ -66,8 +66,8 @@ mod compatibility.
   after loading the city says so and why.
 
 Every option can be changed in game. For the game's own behaviour, turn the parallel options and
-*Faster rendering* off, set *When pathfinding falls behind* to *Vanilla* and *Pathfinding threads* to
-*Leave as is* (threads already added stay until a restart).
+*Faster rendering* off, and set *Speed 3 runs at* to 4×, *When pathfinding falls behind* to *Vanilla*
+and *Pathfinding threads* to *Leave as is* (threads already added stay until a restart).
 
 ## Compatibility
 

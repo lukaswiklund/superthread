@@ -113,7 +113,7 @@ namespace Superthread.Parallel
                 var untrusted = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
                     .Select(p => p.PatchMethod.DeclaringType?.Assembly)
                     .Where(a => a != null && !IsTrusted(a))
-                    .Select(a => a.GetName().Name)
+                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (added since the game started; restart it to run this in parallel)" : ""))
                     .Distinct()
                     .ToList();
                 if (untrusted.Count == 0) continue;
@@ -158,11 +158,13 @@ namespace Superthread.Parallel
         private static bool IsTrusted(Assembly assembly)
         {
             if (assembly == typeof(SafetyPolicy).Assembly) return true;
+            return TrustedAssemblies.Contains(assembly.GetName().Name) || assembly == LockPoints.LockedTmpe && IsReviewedTmpe(assembly);
+        }
+
+        private static bool IsReviewedTmpe(Assembly assembly)
+        {
             var name = assembly.GetName();
-            if (TrustedAssemblies.Contains(name.Name)) return true;
-            if (name.Name == "TrafficManager")
-                return assembly == LockPoints.LockedTmpe && name.Version.Major == TmpeAudited.Major && name.Version.Minor == TmpeAudited.Minor && name.Version.Build == TmpeAudited.Build;
-            return false;
+            return name.Name == "TrafficManager" && name.Version.Major == TmpeAudited.Major && name.Version.Minor == TmpeAudited.Minor && name.Version.Build == TmpeAudited.Build;
         }
     }
 }
