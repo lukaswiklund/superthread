@@ -113,7 +113,7 @@ namespace Superthread.Parallel
                 var untrusted = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
                     .Select(p => p.PatchMethod.DeclaringType?.Assembly)
                     .Where(a => a != null && !IsTrusted(a))
-                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (added since the game started; restart it to run this in parallel)" : ""))
+                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (added with the game open; restart the game to fix this)" : ""))
                     .Distinct()
                     .ToList();
                 if (untrusted.Count == 0) continue;
@@ -155,11 +155,9 @@ namespace Superthread.Parallel
             declaring == typeof(CarAI) ? type == typeof(TramAI)
             : declaring == typeof(CargoTruckAI) && (type == typeof(BankVanAI) || type == typeof(PostVanAI));
 
-        private static bool IsTrusted(Assembly assembly)
-        {
-            if (assembly == typeof(SafetyPolicy).Assembly) return true;
-            return TrustedAssemblies.Contains(assembly.GetName().Name) || assembly == LockPoints.LockedTmpe && IsReviewedTmpe(assembly);
-        }
+        private static bool IsTrusted(Assembly assembly) =>
+            assembly == typeof(SafetyPolicy).Assembly || TrustedAssemblies.Contains(assembly.GetName().Name) ||
+            assembly == LockPoints.LockedTmpe && IsReviewedTmpe(assembly);
 
         private static bool IsReviewedTmpe(Assembly assembly)
         {
