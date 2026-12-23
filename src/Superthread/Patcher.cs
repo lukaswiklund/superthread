@@ -22,6 +22,8 @@ namespace Superthread
         private static readonly MethodInfo VehicleLoop = AccessTools.Method(typeof(VehicleManager), "SimulationStepImpl");
         private static readonly MethodInfo CitizenLoop = AccessTools.Method(typeof(CitizenManager), "SimulationStepImpl");
 
+        public static bool Patched => s_patched;
+
         public static bool DeferralInstalled => s_vehicleDeferrals > 0 || s_citizenDeferrals > 0;
 
         // The loops we rewrite run on the simulation thread only, so other mods' patches on them

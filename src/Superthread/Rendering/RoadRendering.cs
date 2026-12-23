@@ -66,7 +66,7 @@ namespace Superthread.Rendering
         public static void Patch(Harmony harmony) =>
             harmony.Patch(Target, prefix: new HarmonyMethod(typeof(RoadRendering), nameof(RenderLane)));
 
-        // Runs when a city has loaded: every mod's patches and prefabs are in place by then.
+        // Runs when a city has loaded: every mod's prefabs are in place by then.
         public static void Prepare()
         {
             if (RenderStage.IsPatchedByOthers(Target, "NodeControllerRenewal") ||
@@ -77,8 +77,8 @@ namespace Superthread.Rendering
             if (patches.Count != 0)
             {
                 var method = AccessTools.DeclaredMethod(patches[0].PatchMethod.DeclaringType, "FixPropPosition");
-                if (method == null) return;
-                s_nodeController = (PropPosition)Delegate.CreateDelegate(typeof(PropPosition), method);
+                if (method != null) s_nodeController = (PropPosition)Delegate.CreateDelegate(typeof(PropPosition), method, false);
+                if (s_nodeController == null) return;
             }
 
             s_lanes = Singleton<NetManager>.instance.m_lanes.m_buffer;

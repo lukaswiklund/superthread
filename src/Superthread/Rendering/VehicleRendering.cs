@@ -86,7 +86,7 @@ namespace Superthread.Rendering
             return Patcher.Redirect(instructions, m => m == target, AccessTools.Method(typeof(VehicleRendering), nameof(Render)), out s_callSites);
         }
 
-        // Runs when a city has loaded: every mod's patches and prefabs are in place by then.
+        // Runs when a city has loaded: every mod's prefabs are in place by then.
         public static void Prepare()
         {
             if (s_callSites != 1) return;

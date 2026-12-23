@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using CitiesHarmony.API;
 using HarmonyLib;
 using Superthread.Threading;
 using UnityEngine;
@@ -23,6 +25,10 @@ namespace Superthread.Rendering
 
         private static readonly Action Job = Work;
 
+        // The methods whose patches decided what the workers may do, and who had patched them.
+        private static readonly Dictionary<MethodBase, string> Checked = new Dictionary<MethodBase, string>();
+
+        private static bool s_started;
         private static WorkerPool s_pool;
         private static State s_state;
         private static View s_view;
@@ -49,6 +55,8 @@ namespace Superthread.Rendering
         public static void Start()
         {
             Stop();
+            if (!HarmonyHelper.IsHarmonyInstalled || !Patcher.Patched) return;
+            s_started = true;
             UiRendering.Prepare();
             VehicleRendering.Prepare();
             if (Scenery.Prepare())
@@ -63,8 +71,18 @@ namespace Superthread.Rendering
             for (int i = 0; i < s_lists.Length; i++) s_lists[i] = new Scenery.ItemList();
         }
 
+        // Some mods patch only after the city has loaded.
+        public static void CheckPatches()
+        {
+            if (s_started && Checked.Any(c => OtherPatches(c.Key) != c.Value)) Start();
+        }
+
         public static void Stop()
         {
+            // Without Harmony the classes below cannot even be loaded.
+            if (!s_started) return;
+            s_started = false;
+            Checked.Clear();
             if (s_state == State.Running) Finish();
             s_state = State.Idle;
             s_pool?.Dispose();
@@ -121,17 +139,21 @@ namespace Superthread.Rendering
         // The game's version of a method can only be replaced when no unreviewed mod changes it.
         public static bool IsPatchedByOthers(MethodBase method, params string[] reviewed)
         {
+            string owners = Checked[method] = OtherPatches(method);
+            if (owners == "" || reviewed.Contains(owners)) return false;
+            Log.Info($"{method.DeclaringType?.Name}.{method.Name} is patched by {owners}; the game's own rendering is used for it");
+            return true;
+        }
+
+        private static string OtherPatches(MethodBase method)
+        {
             var info = Harmony.GetPatchInfo(method);
-            if (info == null) return false;
-            var owners = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
+            if (info == null) return "";
+            return string.Join(", ", info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
                 .Select(p => p.PatchMethod.DeclaringType?.Assembly)
                 .Where(a => a != null && a != typeof(RenderStage).Assembly)
                 .Select(a => a.GetName().Name)
-                .Where(name => !reviewed.Contains(name))
-                .Distinct().ToArray();
-            if (owners.Length == 0) return false;
-            Log.Info($"{method.DeclaringType?.Name}.{method.Name} is patched by {string.Join(", ", owners)}; the game's own rendering is used for it");
-            return true;
+                .Distinct().ToArray());
         }
     }
 }

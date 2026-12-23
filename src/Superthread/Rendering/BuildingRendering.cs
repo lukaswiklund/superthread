@@ -64,7 +64,7 @@ namespace Superthread.Rendering
         public static void Patch(Harmony harmony) =>
             harmony.Patch(Target, prefix: new HarmonyMethod(typeof(BuildingRendering), nameof(RenderProps)));
 
-        // Runs when a city has loaded: every mod's patches and prefabs are in place by then.
+        // Runs when a city has loaded: every mod's prefabs are in place by then.
         public static void Prepare()
         {
             if (RenderStage.IsPatchedByOthers(Target)) return;

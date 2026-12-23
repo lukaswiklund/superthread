@@ -69,7 +69,8 @@ namespace Superthread.Rendering
         public static bool Prepare()
         {
             var methods = AccessTools.GetDeclaredMethods(typeof(PropInstance)).Concat(AccessTools.GetDeclaredMethods(typeof(TreeInstance)))
-                .Where(m => m.IsStatic && m.Name == nameof(PropInstance.RenderInstance));
+                .Where(m => m.IsStatic && m.Name == nameof(PropInstance.RenderInstance))
+                .Concat(AccessTools.GetDeclaredMethods(typeof(PropInfo)).Where(m => m.Name == nameof(PropInfo.GetVariation) || m.Name == nameof(PropInfo.GetColor)));
             foreach (var method in methods)
                 if (RenderStage.IsPatchedByOthers(method)) return false;
 
