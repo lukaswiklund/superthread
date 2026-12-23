@@ -2,6 +2,8 @@ Makes the simulation use more than one CPU core. In big cities the simulation th
 
 [b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2040656402]Harmony[/url].[/b]
 
+Install guide, benchmarks and mod compatibility: [url=https://superthread.lukaswiklund.se]Superthread website[/url]
+
 Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]github.com/lukaswiklund/superthread[/url]
 
 [h1]What it does[/h1]

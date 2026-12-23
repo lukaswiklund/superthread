@@ -7,6 +7,9 @@ simulation thread is the bottleneck: it moves every car and pedestrian one after
 other cores idle. This mod spreads that work across the cores, removes a pathfinding throttle and
 raises the frame rate.
 
+The [Superthread website](https://superthread.lukaswiklund.se) has an install guide, benchmarks and
+mod compatibility.
+
 ## What it does
 
 - **Vehicles and pedestrians on all cores.** Each frame, the vehicles and pedestrians the game
