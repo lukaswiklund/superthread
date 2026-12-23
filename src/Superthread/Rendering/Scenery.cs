@@ -55,7 +55,7 @@ namespace Superthread.Rendering
             }
         }
 
-        private struct LinearColor
+        public struct LinearColor
         {
             public Color Source;
             public Vector4 Linear;

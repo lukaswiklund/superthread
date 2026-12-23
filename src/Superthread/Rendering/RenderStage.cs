@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using CitiesHarmony.API;
 using HarmonyLib;
 using Superthread.Threading;
 using UnityEngine;
@@ -28,7 +27,6 @@ namespace Superthread.Rendering
         // The methods whose patches decided what the workers may do, and who had patched them.
         private static readonly Dictionary<MethodBase, string> Checked = new Dictionary<MethodBase, string>();
 
-        private static bool s_started;
         private static WorkerPool s_pool;
         private static State s_state;
         private static View s_view;
@@ -55,8 +53,7 @@ namespace Superthread.Rendering
         public static void Start()
         {
             Stop();
-            if (!HarmonyHelper.IsHarmonyInstalled || !Patcher.Patched) return;
-            s_started = true;
+            if (!Patcher.Patched) return;
             UiRendering.Prepare();
             VehicleRendering.Prepare();
             if (Scenery.Prepare())
@@ -74,14 +71,13 @@ namespace Superthread.Rendering
         // Some mods patch only after the city has loaded.
         public static void CheckPatches()
         {
-            if (s_started && Checked.Any(c => OtherPatches(c.Key) != c.Value)) Start();
+            if (Checked.Any(c => OtherPatches(c.Key) != c.Value)) Start();
         }
 
         public static void Stop()
         {
-            // Without Harmony the classes below cannot even be loaded.
-            if (!s_started) return;
-            s_started = false;
+            // Never started. Without Harmony the classes below cannot be loaded.
+            if (Checked.Count == 0) return;
             Checked.Clear();
             if (s_state == State.Running) Finish();
             s_state = State.Idle;

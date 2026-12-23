@@ -15,14 +15,13 @@ namespace Superthread
     {
         private const string HarmonyId = "Superthread";
 
-        private static bool s_patched;
         private static int s_vehicleDeferrals;
         private static int s_citizenDeferrals;
 
         private static readonly MethodInfo VehicleLoop = AccessTools.Method(typeof(VehicleManager), "SimulationStepImpl");
         private static readonly MethodInfo CitizenLoop = AccessTools.Method(typeof(CitizenManager), "SimulationStepImpl");
 
-        public static bool Patched => s_patched;
+        public static bool Patched { get; private set; }
 
         public static bool DeferralInstalled => s_vehicleDeferrals > 0 || s_citizenDeferrals > 0;
 
@@ -33,8 +32,8 @@ namespace Superthread
 
         public static void PatchAll()
         {
-            if (s_patched) return;
-            s_patched = true;
+            if (Patched) return;
+            Patched = true;
             var harmony = new Harmony(HarmonyId);
 
             harmony.Patch(VehicleLoop,
@@ -77,9 +76,9 @@ namespace Superthread
 
         public static void UnpatchAll()
         {
-            if (!s_patched) return;
+            if (!Patched) return;
             new Harmony(HarmonyId).UnpatchAll(HarmonyId);
-            s_patched = false;
+            Patched = false;
             s_vehicleDeferrals = 0;
             s_citizenDeferrals = 0;
         }

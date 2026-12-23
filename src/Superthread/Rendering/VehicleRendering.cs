@@ -16,9 +16,8 @@ namespace Superthread.Rendering
 
         private enum Kind : byte
         {
-            NotSpawned,
-            Hidden,
             Game,
+            Hidden,
             Near,
             Lod,
             LodWithEffects,
@@ -41,12 +40,6 @@ namespace Superthread.Rendering
             public Matrix4x4 Body;
         }
 
-        private struct LinearColor
-        {
-            public Color Source;
-            public Vector4 Linear;
-        }
-
         private static readonly Type[] BodyMatrixArguments =
         {
             typeof(Vehicle.Flags), typeof(Vector3).MakeByRefType(), typeof(Quaternion).MakeByRefType(),
@@ -61,7 +54,7 @@ namespace Superthread.Rendering
         private static HashSet<Type> s_silentEffects;
 
         private static Entry[] s_entries;
-        private static LinearColor[] s_colors;
+        private static Scenery.LinearColor[] s_colors;
 
         // Per prefab index: the AI when it draws the plain way (no overrides), otherwise null.
         private static VehicleAI[] s_plainAIs;
@@ -116,7 +109,7 @@ namespace Superthread.Rendering
 
             int capacity = Singleton<VehicleManager>.instance.m_vehicles.m_buffer.Length;
             s_entries = new Entry[capacity];
-            s_colors = new LinearColor[capacity];
+            s_colors = new Scenery.LinearColor[capacity];
             Available = true;
         }
 
@@ -165,7 +158,7 @@ namespace Superthread.Rendering
                     for (int id = from; id < to; id++)
                     {
                         entry[id].Kind = (vehicle[id].m_flags & Vehicle.Flags.Spawned) == 0
-                            ? Kind.NotSpawned
+                            ? Kind.Game
                             : Process(view, vehicle + id, entry + id, (ushort)id);
                     }
                 }
@@ -385,7 +378,7 @@ namespace Superthread.Rendering
             ref var entry = ref s_entries[id];
             if (entry.Kind == Kind.Hidden) return false;
             // The simulation may have spawned or replaced the vehicle since the workers looked at it.
-            if (entry.Kind <= Kind.Game || entry.InfoIndex != vehicle.m_infoIndex) return vehicle.RenderInstance(camera, id);
+            if (entry.Kind == Kind.Game || entry.InfoIndex != vehicle.m_infoIndex) return vehicle.RenderInstance(camera, id);
 
             var info = s_plainAIs[entry.InfoIndex].m_info;
             var infoManager = Singleton<InfoManager>.instance;
