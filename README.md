@@ -93,11 +93,12 @@ per rendered frame, for both modes. Results go to `output_log.txt`.
 ## Contributing
 
 Found a bug, a mod conflict or a slowdown, or have an idea? Please
-[create an issue on GitHub](https://github.com/lukaswiklund/superthread/issues) rather than a Steam comment, so it can be
-tracked. Check first whether someone has already reported it. For a bug, include:
+[create an issue on GitHub](https://github.com/lukaswiklund/superthread/issues) rather than a Steam
+comment, so it can be tracked. Check first whether someone has already reported it. For a bug,
+include:
 
 - What happened, what you expected and how to reproduce it.
-- Whether it still happens with the parallel options and *Faster rendering* turned off.
+- Whether it still happens after disabling Superthread and restarting the game.
 - Your other enabled mods, and what the message after loading the city says, if there is one.
 - `output_log.txt` from that session, copied before you start the game again, which overwrites it.
   On Windows it is in `Cities_Data` in the game's folder.
