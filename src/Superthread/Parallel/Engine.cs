@@ -21,7 +21,7 @@ namespace Superthread.Parallel
             set => s_inBatch = value;
         }
 
-        // Runs everything the vanilla way without tearing the pool down; the A/B benchmark flips it.
+        // Runs the parallel stages one by one without tearing the pool down; the A/B benchmark flips it.
         public static volatile bool Bypass;
 
         public static string DisabledReason { get; private set; } = "No city loaded";
@@ -46,8 +46,8 @@ namespace Superthread.Parallel
                 return;
             }
             int workers = Settings.Current.ResolveWorkerThreads();
-            // Below the main thread, so frame rendering wins when cores are contested.
-            Pool = new WorkerPool(workers, "Superthread worker", ThreadPriority.BelowNormal, spinIterations: 1000);
+            Pool = new WorkerPool(workers, "Superthread worker", spinIterations: 1000);
+            SafetyPolicy.Reset();
             SafetyPolicy.Evaluate();
             ImmaterialStage.Reset();
             s_active = true;

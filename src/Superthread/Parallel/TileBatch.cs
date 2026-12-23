@@ -138,6 +138,8 @@ namespace Superthread.Parallel
                             catch (Exception e)
                             {
                                 Interlocked.CompareExchange(ref _firstError, e, null);
+                                // The game logs only the outermost exception, which hides this one.
+                                Log.ErrorOnce(e.StackTrace, "Simulation error on a worker thread: " + e);
                             }
                         }
                     }

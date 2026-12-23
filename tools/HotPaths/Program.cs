@@ -74,11 +74,13 @@ HashSet<string> Reachable(string typeName, string? methodName = null)
         foreach (var step in root.Methods.Where(x => x.Name == "SimulationStep" && x.Parameters.Count == 6 && x.HasBody)) queue.Enqueue(step);
     }
 
-    // A virtual call on the type being simulated lands in its most derived override.
+    // A virtual call on the type being simulated lands in its most derived override. The only vehicle
+    // a pedestrian's step simulates is the bicycle.
     MethodDefinition? MostDerived(MethodDefinition m)
     {
-        if (!m.IsVirtual || !DerivesFrom(root, m.DeclaringType)) return null;
-        for (var c = root; c != null; c = Base(c))
+        var self = DerivesFrom(root, m.DeclaringType) ? root : game.MainModule.GetType("BicycleAI");
+        if (!m.IsVirtual || !DerivesFrom(self, m.DeclaringType)) return null;
+        for (var c = self; c != null; c = Base(c))
         {
             var found = c.Methods.FirstOrDefault(x => x.Name == m.Name && x.HasBody && SameSignature(x, m));
             if (found != null) return found;

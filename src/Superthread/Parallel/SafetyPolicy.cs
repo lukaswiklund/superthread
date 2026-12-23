@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using HarmonyLib;
 
 namespace Superthread.Parallel
@@ -68,7 +70,25 @@ namespace Superthread.Parallel
         private static int s_version;
         private static string s_lastSignature;
 
-        // Runs on the main thread; the simulation thread only reads the published snapshot.
+        // Prefab indexes change with every city, so the answers stages cache by index must not outlive one:
+        // the next Evaluate publishes a new version, which clears them.
+        public static void Reset() => s_lastSignature = null;
+
+        // Takes several milliseconds with many patches, too long for the main thread while playing.
+        public static void EvaluateInBackground() => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                Evaluate();
+            }
+            catch (Exception e)
+            {
+                Log.Exception("Could not check other mods' patches", e);
+            }
+        });
+
+        // The simulation thread only reads the published snapshot.
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public static void Evaluate()
         {
             var vehicles = new HashSet<Type>(VehicleAIs);
@@ -93,7 +113,7 @@ namespace Superthread.Parallel
                 var untrusted = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
                     .Select(p => p.PatchMethod.DeclaringType?.Assembly)
                     .Where(a => a != null && !IsTrusted(a))
-                    .Select(a => a.GetName().Name)
+                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (added with the game open; restart the game to fix this)" : ""))
                     .Distinct()
                     .ToList();
                 if (untrusted.Count == 0) continue;
@@ -104,8 +124,8 @@ namespace Superthread.Parallel
                 }
 
                 string reason = $"{declaring.Name}.{method.Name} is patched by {string.Join(", ", untrusted.ToArray())}";
-                if (vehicleRelevant) Exclude(vehicles, declaring, reason, reasons);
-                if (citizenRelevant) Exclude(citizens, declaring, reason, reasons);
+                if (vehicleRelevant) Exclude(VehicleAIs, vehicles, declaring, reason, reasons);
+                if (citizenRelevant) Exclude(CitizenAIs, citizens, declaring, reason, reasons);
                 if (immaterialRelevant && immaterial)
                 {
                     immaterial = false;
@@ -121,23 +141,28 @@ namespace Superthread.Parallel
             foreach (var r in reasons) Log.Info("  " + r);
         }
 
-        private static void Exclude(HashSet<Type> set, Type declaring, string reason, List<string> reasons)
+        private static void Exclude(Type[] all, HashSet<Type> set, Type declaring, string reason, List<string> reasons)
         {
+            var hit = all.Where(t => t == declaring || t.IsSubclassOf(declaring) || CallsStaticsOf(t, declaring)).ToList();
             // A patch on a shared base type or struct affects every type in the stage.
-            var hit = set.Where(t => t == declaring || t.IsSubclassOf(declaring)).ToList();
-            if (hit.Count == 0) hit = set.ToList();
-            foreach (var t in hit) set.Remove(t);
+            if (hit.Count == 0) hit = all.ToList();
+            hit.RemoveAll(t => !set.Remove(t));
             if (hit.Count > 0) reasons.Add($"{reason} -> one-by-one: {string.Join(", ", hit.Select(t => t.Name).ToArray())}");
         }
 
-        private static bool IsTrusted(Assembly assembly)
+        // AIs whose step calls static methods of an AI they do not derive from.
+        private static bool CallsStaticsOf(Type type, Type declaring) =>
+            declaring == typeof(CarAI) ? type == typeof(TramAI)
+            : declaring == typeof(CargoTruckAI) && (type == typeof(BankVanAI) || type == typeof(PostVanAI));
+
+        private static bool IsTrusted(Assembly assembly) =>
+            assembly == typeof(SafetyPolicy).Assembly || TrustedAssemblies.Contains(assembly.GetName().Name) ||
+            assembly == LockPoints.LockedTmpe && IsReviewedTmpe(assembly);
+
+        private static bool IsReviewedTmpe(Assembly assembly)
         {
-            if (assembly == typeof(SafetyPolicy).Assembly) return true;
             var name = assembly.GetName();
-            if (TrustedAssemblies.Contains(name.Name)) return true;
-            if (name.Name == "TrafficManager")
-                return name.Version.Major == TmpeAudited.Major && name.Version.Minor == TmpeAudited.Minor && name.Version.Build == TmpeAudited.Build;
-            return false;
+            return name.Name == "TrafficManager" && name.Version.Major == TmpeAudited.Major && name.Version.Minor == TmpeAudited.Minor && name.Version.Build == TmpeAudited.Build;
         }
     }
 }

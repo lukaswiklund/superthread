@@ -14,6 +14,11 @@ namespace Superthread
             if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario &&
                 mode != LoadMode.LoadScenario)
                 return;
+            StartCity();
+        }
+
+        public static void StartCity()
+        {
             Engine.Start();
             // Without Harmony these classes cannot be loaded; the notice says that it is missing.
             if (HarmonyHelper.IsHarmonyInstalled)
@@ -22,7 +27,10 @@ namespace Superthread
                 RenderStage.Start();
                 Overlay.Create();
             }
-            LoadNotice.Show();
+            else
+            {
+                LoadNotice.Show();
+            }
         }
 
         public override void OnLevelUnloading()

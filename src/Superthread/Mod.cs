@@ -3,6 +3,7 @@ using CitiesHarmony.API;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
 using Superthread.Rendering;
+using Superthread.UI;
 using ColossalFramework;
 using ICities;
 
@@ -49,6 +50,10 @@ namespace Superthread
                     Log.Exception("Patching failed; the mod stays inactive", e);
                     Patcher.UnpatchAll();
                 }
+                // The game reloads the mod when its files change, also with a city open.
+                if (Singleton<LoadingManager>.exists && Singleton<LoadingManager>.instance.m_loadingComplete &&
+                    Singleton<ToolManager>.instance.m_properties.m_mode == ItemClass.Availability.Game)
+                    Loading.StartCity();
             });
         }
 
@@ -56,7 +61,9 @@ namespace Superthread
         {
             RenderStage.Stop();
             Engine.Stop();
-            if (HarmonyHelper.IsHarmonyInstalled) Patcher.UnpatchAll();
+            if (!HarmonyHelper.IsHarmonyInstalled) return;
+            Overlay.Destroy();
+            Patcher.UnpatchAll();
         }
 
         public void OnSettingsUI(UIHelperBase helper)
@@ -84,7 +91,7 @@ namespace Superthread
                 Math.Max(0, Array.IndexOf(PathfindValues, s.PathfindThreads)), index =>
                 {
                     Change(() => s.PathfindThreads = PathfindValues[index]);
-                    if (Singleton<LoadingManager>.instance.m_loadingComplete) PathfindThreads.Apply();
+                    if (HarmonyHelper.IsHarmonyInstalled && Singleton<LoadingManager>.instance.m_loadingComplete) PathfindThreads.Apply();
                 });
             pathfinding.AddDropdown("When pathfinding falls behind", ThrottleOptions, (int)s.PathfindThrottle,
                 index => Change(() => s.PathfindThrottle = (PathfindThrottle)index));
