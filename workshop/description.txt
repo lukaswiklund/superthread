@@ -33,3 +33,15 @@ Confirmed by running these mods together in a 138k-population, 81-tile city: 19 
 
 [h1]Benchmark[/h1]
 Open the statistics window and press [i]Run A/B benchmark[/i] at the speed you play at. It takes about 2 minutes and is only meaningful when the simulation cannot keep up (the frames per second stay below what the speed asks for). Results go to output_log.txt.
+
+[h1]Bugs and contributions[/h1]
+Found a bug, a mod conflict or a slowdown, or have an idea? Please [url=https://github.com/lukaswiklund/superthread/issues]create an issue on GitHub[/url] rather than a comment here, so it can be tracked. Check first whether someone has already reported it. For a bug, include:
+[list]
+[*]What happened, what you expected and how to reproduce it.
+[*]output_log.txt from the session where it happened. Copy it before you start the game again, which overwrites it. On Windows it is in Cities_Data in the game's folder.
+[*]Your other enabled mods, and what the message after loading the city says, if there is one.
+[*]Whether it still happens after disabling Superthread and restarting the game.
+[/list]
+For performance problems, add your CPU, the city's population and the benchmark results.
+
+Pull requests are welcome too: see [url=https://github.com/lukaswiklund/superthread#contributing]Contributing[/url] in the readme.

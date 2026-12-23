@@ -90,6 +90,26 @@ unpauses at that speed and starts it as soon as a city is loaded. Adding `-super
 also logs how long the main thread spends in each manager's rendering and each component's update
 per rendered frame, for both modes. Results go to `output_log.txt`.
 
+## Contributing
+
+Found a bug, a mod conflict or a slowdown, or have an idea? Please
+[create an issue on GitHub](https://github.com/lukaswiklund/superthread/issues) rather than a Steam
+comment, so it can be tracked. Check first whether someone has already reported it. For a bug,
+include:
+
+- What happened, what you expected and how to reproduce it.
+- `output_log.txt` from the session where it happened. Copy it before you start the game again, which
+  overwrites it. On Windows it is in `Cities_Data` in the game's folder.
+- Your other enabled mods, and what the message after loading the city says, if there is one.
+- Whether it still happens after disabling Superthread and restarting the game.
+
+For performance problems, add your CPU, the city's population and the
+[benchmark](#benchmark) results.
+
+Pull requests are welcome. For anything larger than a small fix, create an issue first so the
+approach can be agreed on. Test the change in a city, and say in the pull request what you tested and
+with which mods. Include benchmark results from before and after if it affects performance.
+
 ## Building
 
 Requires the .NET SDK and the game. Paths default to a Steam install in
