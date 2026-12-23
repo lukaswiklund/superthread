@@ -234,6 +234,8 @@ namespace Superthread.UI
             var rows = new List<KeyValuePair<string, int>>();
             for (int i = 0; i < count; i++)
             {
+                // Some mods, such as Broken Node Detector, leave a destroyed manager registered after a return to the main menu.
+                if (managers[i] is UnityEngine.Object manager && manager == null) continue;
                 var profiler = managers[i]?.GetSimulationProfiler();
                 if (profiler != null) rows.Add(new KeyValuePair<string, int>(managers[i].GetName(), profiler.m_averageStepDuration));
             }
