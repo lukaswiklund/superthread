@@ -72,7 +72,6 @@ namespace Superthread.Rendering
             if (RenderStage.IsPatchedByOthers(Target, "NodeControllerRenewal") ||
                 RenderStage.IsPatchedByOthers(AccessTools.DeclaredMethod(typeof(NetLaneProps.Prop), nameof(NetLaneProps.Prop.CheckFlags)))) return;
 
-            s_nodeController = null;
             var patches = Harmony.GetPatchInfo(Target).Transpilers;
             if (patches.Count != 0)
             {

@@ -14,11 +14,11 @@ namespace Superthread
             if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario &&
                 mode != LoadMode.LoadScenario)
                 return;
-            PathfindThreads.Apply();
             Engine.Start();
             // Without Harmony these classes cannot be loaded; the notice says that it is missing.
             if (HarmonyHelper.IsHarmonyInstalled)
             {
+                PathfindThreads.Apply();
                 RenderStage.Start();
                 Overlay.Create();
             }

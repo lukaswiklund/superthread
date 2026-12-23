@@ -5,8 +5,6 @@ using System.Reflection;
 using System.Threading;
 using HarmonyLib;
 using Superthread.Threading;
-using UnityEngine;
-using ThreadPriority = System.Threading.ThreadPriority;
 
 namespace Superthread.Rendering
 {
