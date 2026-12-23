@@ -19,7 +19,7 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 [list]
 [*]Only vanilla AI types whose step was checked are parallel: cars, trucks, buses, taxis, trolleybuses, trams, bicycles, city service vehicles, residents, tourists and service workers. Trains, ships, planes, large vehicles, animals and AI types from other mods keep running on the simulation thread, after the parallel tiles.
 [*]If a mod that was not reviewed patches a method on the hot path of an AI type, that type goes back to the simulation thread (listed in the statistics window and output_log.txt). The option [i]Also run AI types that unknown mods patch in parallel[/i] overrides this.
-[*]Only the main thread draws. Vehicles close to the camera and vehicle types with drawing code of their own still go through the game's code, and so do buildings and roads that have just come into view. When an unreviewed mod patches how vehicles, building props or roadside props are drawn, the game draws all of those itself.
+[*]Only the main thread draws. Vehicles close to the camera and vehicle types with drawing code of their own still go through the game's code, and so do buildings and roads that have just come into view or when only a few are visible. When an unreviewed mod patches how vehicles, building props or roadside props are drawn, the game draws all of those itself.
 [*]When the parallel simulation is off, or a mod keeps part of it on one thread, a message right after loading the city says so and why.
 [/list]
 Every option can be changed in game. Turning the parallel options and [i]Faster rendering[/i] off gives the game's own behaviour.

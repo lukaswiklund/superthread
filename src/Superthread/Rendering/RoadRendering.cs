@@ -14,6 +14,9 @@ namespace Superthread.Rendering
     {
         private const int ChunkSize = 16;
 
+        // As in BuildingRendering, but a lane saves less than 1 us.
+        private const int MinimumCount = 200;
+
         private delegate Vector3 PropPosition(ref Vector3 position, float t, uint laneId, NetInfo.Lane laneInfo, bool invert);
 
         private struct Entry
@@ -103,7 +106,7 @@ namespace Superthread.Rendering
             var drawn = s_drawn;
             s_drawn = s_prepared;
             s_prepared = drawn;
-            s_preparedCount = s_drawnCount;
+            s_preparedCount = s_drawnCount < MinimumCount ? 0 : s_drawnCount;
             s_drawnCount = 0;
             s_next = 0;
             s_checkedSegment = 0;
@@ -261,7 +264,7 @@ namespace Superthread.Rendering
             var laneProps = laneInfo.m_laneProps;
             if ((object)laneProps == null || laneProps.m_props == null || laneProps.m_props.Length == 0) return false;
             // Networks without a mesh of their own keep the props' heights elsewhere.
-            if (!Available || propIndex != -1 || !RenderStage.Ready) return true;
+            if (!Available || propIndex != -1 || !RenderStage.Active) return true;
             if (s_nodeController != null && IsChangedByNodeController(segmentID, laneID, laneInfo, invert)) return true;
 
             ref var index = ref s_index[laneID];
@@ -279,7 +282,7 @@ namespace Superthread.Rendering
             drawn.EndFlags = endFlags;
             drawn.Info = laneInfo;
 
-            if (previous >= s_preparedCount) return true;
+            if (previous >= s_preparedCount || !RenderStage.Ready) return true;
             ref var prepared = ref s_prepared[previous];
             if (prepared.Id != laneID || prepared.List == null || prepared.Segment != segmentID || prepared.Invert != invert || prepared.LayerMask != layerMask ||
                 prepared.StartAngle != startAngle || prepared.EndAngle != endAngle || prepared.StartFlags != startFlags || prepared.EndFlags != endFlags ||

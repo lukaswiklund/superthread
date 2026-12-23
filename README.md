@@ -55,7 +55,7 @@ raises the frame rate.
   or anything it calls, or when the game's loop stops using the precalculated cells.
 - Only the main thread draws. Vehicles close to the camera, vehicles in races and vehicle types with
   drawing code of their own still go through the game's code. So do buildings and roads that have just
-  come into view, buildings with event billboards or sports team ads in view, and roads whose width or
+  come into view or when only a few are visible, buildings with event billboards or sports team ads in view, and roads whose width or
   tilt Node Controller has changed. When an unreviewed mod patches how vehicles, building props or
   roadside props are drawn, the game draws all of those itself, and it draws everything itself when a
   worker fails.

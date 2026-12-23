@@ -17,6 +17,10 @@ namespace Superthread.Rendering
     {
         private const int ChunkSize = 8;
 
+        // Using the results means waiting for the workers earlier in the frame, which costs about
+        // 0.13 ms. Each building saves about 3 us.
+        private const int MinimumCount = 50;
+
         private struct Entry
         {
             public ushort Id;
@@ -103,7 +107,7 @@ namespace Superthread.Rendering
             var drawn = s_drawn;
             s_drawn = s_prepared;
             s_prepared = drawn;
-            s_preparedCount = s_drawnCount;
+            s_preparedCount = s_drawnCount < MinimumCount ? 0 : s_drawnCount;
             s_drawnCount = 0;
             s_next = 0;
             var renderer = Singleton<RenderManager>.instance;
@@ -218,7 +222,7 @@ namespace Superthread.Rendering
         private static bool RenderProps(BuildingAI __instance, RenderManager.CameraInfo cameraInfo, ushort buildingID, ref Building data, int layerMask,
             ref RenderManager.Instance instance, bool renderFixed, bool renderNonfixed, bool isActive)
         {
-            if (!Available || !renderFixed || !renderNonfixed || !RenderStage.Ready) return true;
+            if (!Available || !renderFixed || !renderNonfixed || !RenderStage.Active) return true;
             var info = __instance.m_info;
             if (info.m_props == null || ((layerMask & info.m_treeLayers) == 0 && !cameraInfo.CheckRenderDistance(instance.m_position, info.m_maxPropDistance + 72f))) return false;
             if ((uint)info.m_prefabDataIndex >= (uint)s_standard.Length || !s_standard[info.m_prefabDataIndex]) return true;
@@ -234,7 +238,7 @@ namespace Superthread.Rendering
             drawn.LayerMask = layerMask;
             drawn.Info = info;
 
-            if (previous >= s_preparedCount) return true;
+            if (previous >= s_preparedCount || !RenderStage.Ready) return true;
             ref var prepared = ref s_prepared[previous];
             if (prepared.Id != buildingID || prepared.List == null || prepared.LayerMask != layerMask || prepared.Active != isActive || (object)prepared.Info != info) return true;
             ref var matrix = ref instance.m_dataMatrix1;

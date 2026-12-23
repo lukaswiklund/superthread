@@ -31,6 +31,8 @@ namespace Superthread.Rendering
         private static Scenery.ItemList[] s_lists;
         private static int s_nextList;
 
+        public static bool Active => s_state != State.Idle;
+
         // Whether the workers' results can be used, after waiting for the workers if need be.
         public static bool Ready => s_state == State.Done || (s_state == State.Running && Finish());
 
