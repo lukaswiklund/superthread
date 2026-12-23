@@ -98,10 +98,10 @@ comment, so it can be tracked. Check first whether someone has already reported 
 include:
 
 - What happened, what you expected and how to reproduce it.
+- `output_log.txt` from the session where it happened. Copy it before you start the game again, which
+  overwrites it. On Windows it is in `Cities_Data` in the game's folder.
 - Whether it still happens after disabling Superthread and restarting the game.
 - Your other enabled mods, and what the message after loading the city says, if there is one.
-- `output_log.txt` from that session, copied before you start the game again, which overwrites it.
-  On Windows it is in `Cities_Data` in the game's folder.
 
 For performance problems, add your CPU, the city's population and the
 [benchmark](#benchmark) results.
