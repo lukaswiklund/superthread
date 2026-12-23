@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,6 +7,7 @@ using Superthread.Parallel;
 using Superthread.Pathfinding;
 using Superthread.Rendering;
 using ColossalFramework;
+using ColossalFramework.UI;
 using UnityEngine;
 
 namespace Superthread.UI
@@ -69,6 +71,15 @@ namespace Superthread.UI
 
         private static uint CurrentFrame => Singleton<SimulationManager>.instance.m_currentFrameIndex;
 
+        // Runs on the first frame, after every mod's OnLevelLoaded: some add their patches there.
+        private IEnumerator Start()
+        {
+            if (Engine.Active) SafetyPolicy.Evaluate();
+            // The game has a single message panel, so showing ours would replace another mod's message.
+            while (UIView.library.Get("ExceptionPanel").isVisible) yield return null;
+            LoadNotice.Show();
+        }
+
         private void Update()
         {
             if (Input.GetKeyDown(KeyCode.P) && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
@@ -79,7 +90,7 @@ namespace Superthread.UI
             if (now >= _nextPolicyCheck)
             {
                 _nextPolicyCheck = now + PolicyInterval;
-                if (Engine.Active) SafetyPolicy.Evaluate();
+                if (Engine.Active) SafetyPolicy.EvaluateInBackground();
                 RenderStage.CheckPatches();
             }
 
@@ -161,7 +172,7 @@ namespace Superthread.UI
                 return;
             }
             float on = _benchOn.Average(), off = _benchOff.Average();
-            _benchResult = $"Vanilla {off:F1} frames/s, parallel {on:F1} frames/s ({(off > 0 ? on / off : 0):F2}x); " +
+            _benchResult = $"Parallel off {off:F1} frames/s, on {on:F1} frames/s ({(off > 0 ? on / off : 0):F2}x); " +
                            $"rendering {_renderOff.Average():F1} vs {_renderOn.Average():F1} FPS";
             Log.Info("Benchmark result: " + _benchResult);
         }
@@ -179,10 +190,12 @@ namespace Superthread.UI
             string managers = SlowestManagers(out float workMs);
             // The simulation profiler times a whole tick (4 frames at speed 3); manager steps are per frame.
             GUILayout.Label($"Simulation: {_framesPerSecond:F0} frames/s, {workMs:F2} ms of work per frame ({(sim.SimulationPaused ? "paused" : "speed " + sim.SelectedSimulationSpeed)})");
-            DrawStage("Vehicles", VehicleStage.Instance.Stats);
-            DrawStage("Pedestrians", CitizenInstanceStage.Instance.Stats);
+            bool on = Engine.Active && !Engine.Bypass;
+            DrawStage("Vehicles", VehicleStage.Instance.Stats, on && Settings.Current.ParallelVehicles);
+            DrawStage("Pedestrians", CitizenInstanceStage.Instance.Stats, on && Settings.Current.ParallelCitizens);
             var immaterial = ImmaterialStage.Stats;
-            GUILayout.Label($"Land value and coverage: {immaterial.Entities} cells per frame, {immaterial.Locks} locks, {immaterial.AverageMs:F2} ms");
+            GUILayout.Label("Land value and coverage: " + (on && Settings.Current.ParallelImmaterial && SafetyPolicy.Current.Immaterial
+                ? $"{immaterial.Entities} cells per frame, {immaterial.Locks} locks, {immaterial.AverageMs:F2} ms" : "one by one"));
             GUILayout.Label($"Pathfinding: {PathfindThreads.Count} threads, busiest queue {PathfindThrottling.MaxQueue}, throttle {Settings.Current.PathfindThrottle}");
 
             GUILayout.Space(6);
@@ -193,7 +206,7 @@ namespace Superthread.UI
             if (reasons.Count > 0)
             {
                 GUILayout.Space(6);
-                GUILayout.Label("Kept on the simulation thread:");
+                GUILayout.Label("Patches by mods that were not reviewed:");
                 GUILayout.Label(string.Join("\n", reasons.Take(8).ToArray()) + (reasons.Count > 8 ? $"\n... {reasons.Count - 8} more in output_log.txt" : ""));
             }
 
@@ -207,9 +220,10 @@ namespace Superthread.UI
             GUI.DragWindow();
         }
 
-        private static void DrawStage(string name, StageStats stats)
+        // The stages only update their statistics while they run in parallel.
+        private static void DrawStage(string name, StageStats stats, bool on)
         {
-            GUILayout.Label($"{name}: {stats.Entities} per frame, {stats.Parallel} parallel in {stats.Tiles} tiles, {stats.Locks} locks, {stats.AverageMs:F2} ms");
+            GUILayout.Label(!on ? name + ": one by one" : $"{name}: {stats.Entities} per frame, {stats.Parallel} parallel in {stats.Tiles} tiles, {stats.Locks} locks, {stats.AverageMs:F2} ms");
         }
 
         private static string SlowestManagers(out float totalMs)

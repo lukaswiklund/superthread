@@ -14,6 +14,18 @@ namespace Superthread
             if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario &&
                 mode != LoadMode.LoadScenario)
                 return;
+            StartCity();
+        }
+
+        // The game reloads the mod when its files change, also with a city open, and then calls only this.
+        public override void OnCreated(ILoading loading)
+        {
+            base.OnCreated(loading);
+            if (loading.loadingComplete && loading.currentMode == AppMode.Game && !Engine.Active) StartCity();
+        }
+
+        private static void StartCity()
+        {
             Engine.Start();
             // Without Harmony these classes cannot be loaded; the notice says that it is missing.
             if (HarmonyHelper.IsHarmonyInstalled)
@@ -22,7 +34,10 @@ namespace Superthread
                 RenderStage.Start();
                 Overlay.Create();
             }
-            LoadNotice.Show();
+            else
+            {
+                LoadNotice.Show();
+            }
         }
 
         public override void OnLevelUnloading()

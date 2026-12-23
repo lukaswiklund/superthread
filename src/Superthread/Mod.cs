@@ -84,7 +84,7 @@ namespace Superthread
                 Math.Max(0, Array.IndexOf(PathfindValues, s.PathfindThreads)), index =>
                 {
                     Change(() => s.PathfindThreads = PathfindValues[index]);
-                    if (Singleton<LoadingManager>.instance.m_loadingComplete) PathfindThreads.Apply();
+                    if (HarmonyHelper.IsHarmonyInstalled && Singleton<LoadingManager>.instance.m_loadingComplete) PathfindThreads.Apply();
                 });
             pathfinding.AddDropdown("When pathfinding falls behind", ThrottleOptions, (int)s.PathfindThrottle,
                 index => Change(() => s.PathfindThrottle = (PathfindThrottle)index));

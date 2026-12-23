@@ -28,7 +28,7 @@ namespace Superthread.UI
         {
             if (!Engine.Active)
                 return $"Parallel simulation is off because {Engine.DisabledReason}.\n\n" +
-                       "The city runs on one simulation thread, as without the mod.";
+                       "Vehicles, pedestrians and land value are simulated as without Superthread.";
 
             var kept = SafetyPolicy.Current.Reasons.Where(r => !r.StartsWith(SafetyPolicy.TrustedBySetting, StringComparison.Ordinal)).ToList();
             if (kept.Count == 0) return null;

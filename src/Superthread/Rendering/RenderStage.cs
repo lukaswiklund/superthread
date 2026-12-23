@@ -60,8 +60,7 @@ namespace Superthread.Rendering
                 RoadRendering.Prepare();
             }
             if (!VehicleRendering.Available && !BuildingRendering.Available && !RoadRendering.Available) return;
-            // Normal priority: the jobs are short and the main thread waits for them.
-            s_pool = new WorkerPool(Settings.ResolveRenderThreads(), "Superthread render worker", ThreadPriority.Normal, spinIterations: 0);
+            s_pool = new WorkerPool(Settings.ResolveRenderThreads(), "Superthread render worker", spinIterations: 0);
             s_lists = new Scenery.ItemList[s_pool.Count + 1];
             for (int i = 0; i < s_lists.Length; i++) s_lists[i] = new Scenery.ItemList();
         }

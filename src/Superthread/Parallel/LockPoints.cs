@@ -66,6 +66,10 @@ namespace Superthread.Parallel
 
         private static readonly HashSet<MethodBase> s_methods = new HashSet<MethodBase>();
 
+        // Null when TM:PE was not loaded yet when the locks were installed, as when it is subscribed to
+        // with the game open.
+        public static Assembly LockedTmpe { get; private set; }
+
         public static bool IsLockPoint(MethodBase method) => s_methods.Contains(method);
 
         public static List<MethodBase> Collect()
@@ -86,7 +90,9 @@ namespace Superthread.Parallel
             foreach (var entry in TmpeMethods)
             {
                 var type = AccessTools.TypeByName(entry.Key);
-                if (type != null) AddDeclared(type, entry.Value);
+                if (type == null) continue;
+                AddDeclared(type, entry.Value);
+                LockedTmpe = type.Assembly;
             }
 
             return s_methods.ToList();

@@ -20,7 +20,7 @@ namespace Superthread.Threading
 
         // Workers spin for spinIterations after a job before sleeping, which pays off when jobs follow
         // each other closely: waking a sleeping thread costs tens of microseconds.
-        public WorkerPool(int count, string name, ThreadPriority priority, int spinIterations)
+        public WorkerPool(int count, string name, int spinIterations)
         {
             _spinIterations = spinIterations;
             _threads = new Thread[count];
@@ -30,7 +30,6 @@ namespace Superthread.Threading
                 {
                     Name = name + " " + (i + 1),
                     IsBackground = true,
-                    Priority = priority,
                 };
                 _threads[i] = thread;
                 thread.Start();

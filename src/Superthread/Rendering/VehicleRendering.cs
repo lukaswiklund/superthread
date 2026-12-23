@@ -86,6 +86,7 @@ namespace Superthread.Rendering
             foreach (var method in AccessTools.GetDeclaredMethods(typeof(Vehicle)))
                 if (method.Name == nameof(Vehicle.RenderInstance) && RenderStage.IsPatchedByOthers(method)) return;
             if (RenderStage.IsPatchedByOthers(AccessTools.DeclaredMethod(typeof(VehicleAI), nameof(VehicleAI.CalculateBodyMatrix), BodyMatrixArguments))) return;
+            if (RenderStage.IsPatchedByOthers(AccessTools.DeclaredMethod(typeof(VehicleAI), nameof(VehicleAI.RenderExtraStuff)))) return;
 
             s_effectsPatched = false;
             foreach (var type in new[] { typeof(LightEffect), typeof(ParticleEffect), typeof(MultiEffect), typeof(EffectInfo) })

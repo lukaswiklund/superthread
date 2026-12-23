@@ -65,8 +65,9 @@ mod compatibility.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 
-Every option can be changed in game. Turning the parallel options and *Faster rendering* off gives
-the game's own behaviour.
+Every option can be changed in game. For the game's own behaviour, turn the parallel options and
+*Faster rendering* off, set *When pathfinding falls behind* to *Vanilla* and *Pathfinding threads* to
+*Leave as is* (threads already added stay until a restart).
 
 ## Compatibility
 

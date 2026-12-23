@@ -24,7 +24,7 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 [*]Only the main thread draws. Vehicles close to the camera and vehicle types with drawing code of their own still go through the game's code, and so do buildings and roads that have just come into view or when only a few are visible. When an unreviewed mod patches how vehicles, building props or roadside props are drawn, the game draws all of those itself.
 [*]When the parallel simulation is off, or a mod keeps part of it on one thread, a message right after loading the city says so and why.
 [/list]
-Every option can be changed in game. Turning the parallel options and [i]Faster rendering[/i] off gives the game's own behaviour.
+Every option can be changed in game. For the game's own behaviour, turn the parallel options and [i]Faster rendering[/i] off, set [i]When pathfinding falls behind[/i] to [i]Vanilla[/i] and [i]Pathfinding threads[/i] to [i]Leave as is[/i] (threads already added stay until a restart).
 
 [h1]Compatibility[/h1]
 Confirmed by running these mods together in a 138k-population, 81-tile city: 19 benchmark runs at speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
