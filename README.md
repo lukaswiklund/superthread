@@ -30,12 +30,13 @@ mod compatibility.
   while the main thread draws other things, which leaves it only the drawing itself. Hidden buttons
   and panels also stop making the game rebuild its whole interface every frame: their changes wait up
   to 0.1 s. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city,
-  from 57 to 76 closer in and from 45 to 60 at street level (with FPS Booster on both times).
+  from 57 to 76 closer in and from 45 to 60 at street level (with hidden buttons
+  and panels already off).
 - **Hidden buttons and panels turned off.** The game updates every button, label and panel each frame,
   also the hidden ones: about 28,000 in that city, of which 200 were visible. *Turn off hidden buttons
-  and panels until they are shown* stops that. FPS Booster already does the same, so with it installed
-  this does nothing. Without it, the frame rate in that city went from 46 to 187 FPS looking down on the
-  city and from 27 to 56 at street level, the same as with FPS Booster.
+  and panels until they are shown* stops that. In that city the frame rate went from 46 to 187 FPS
+  looking down on the city and from 27 to 56 at street level. This does nothing when FPS Booster is
+  installed.
 - **Pathfinding stalls.** The game (and TM:PE) put the simulation thread to sleep whenever a
   pathfinder has a backlog. *Balanced* (default) only backs off when far behind; *Off* never
   sleeps; *Vanilla* keeps the game's behaviour. The mod can also add pathfinding threads.
@@ -67,9 +68,9 @@ mod compatibility.
   tilt Node Controller has changed. When an unreviewed mod patches how vehicles, building props or
   roadside props are drawn, the game draws all of those itself, and it draws everything itself when a
   worker fails.
-- Hidden parts of the interface that other mods add to the game's windows are turned off too, as FPS
-  Booster does, and those mods' layouts still see them as on. Mods' own windows stay on, and so does
-  any part whose code turns parts on and off itself.
+- Hidden parts of the interface that other mods add to the game's windows are turned off too, and
+  those mods' layouts still see them as on. Mods' own windows stay on, and so does any part whose code
+  turns parts on and off itself.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 
