@@ -35,6 +35,9 @@ namespace Superthread.Rendering
         private static readonly AccessTools.FieldRef<UIComponent, int> RenderOrder = AccessTools.FieldRefAccess<UIComponent, int>("m_RenderOrder");
         private static readonly AccessTools.FieldRef<UIComponent, bool> TracksParents = AccessTools.FieldRefAccess<UIComponent, bool>("m_ParentVisibilityCacheInitialized");
         private static readonly AccessTools.FieldRef<UIComponent, bool> ParentsVisible = AccessTools.FieldRefAccess<UIComponent, bool>("m_CachedParentsVisible");
+
+        // A different number of children makes the component look for them again.
+        private static readonly AccessTools.FieldRef<UIComponent, int> ChildCount = AccessTools.FieldRefAccess<UIComponent, int>("m_CachedChildCount");
         private static readonly MethodInfo EnabledGetter = AccessTools.PropertyGetter(typeof(Behaviour), nameof(Behaviour.enabled));
         private static readonly string[] Lifecycle = { "Awake", "OnEnable", "OnDisable", "OnDestroy" };
         private static readonly Action<UIComponent, bool> UpdateHierarchy =
@@ -57,9 +60,8 @@ namespace Superthread.Rendering
         {
             s_harmony = harmony;
             s_adapted.Clear();
-            foreach (string name in new[] { "InitializeParentVisibilityCache", "RefreshParentVisibilityCache" })
+            foreach (string name in new[] { "InitializeParentVisibilityCache", "RefreshParentVisibilityCache", "ReleaseParentVisibilityCache" })
                 harmony.Patch(AccessTools.Method(typeof(UIComponent), name), prefix: Own(nameof(BeforeVisibilityChange)), postfix: Own(nameof(AfterVisibilityChange)));
-            harmony.Patch(AccessTools.Method(typeof(UIComponent), "ReleaseParentVisibilityCache"), prefix: Own(nameof(BeforeRelease)), postfix: Own(nameof(AfterVisibilityChange)));
 
             foreach (var type in Framework.GetTypes().Where(t => typeof(UIComponent).IsAssignableFrom(t))) PatchLifecycle(type);
 
@@ -170,22 +172,19 @@ namespace Superthread.Rendering
             }
         }
 
-        private static bool IsIdle(UIComponent component) => TracksParents(component) && !IsShown(component, ParentsVisible(component));
-
         // A mod's own component may show itself in Update, so it only counts as hidden inside something hidden.
-        private static bool IsShown(UIComponent component, bool parentsVisible) =>
-            parentsVisible && (component.isVisibleSelf || component.GetType().Assembly != Framework);
+        private static bool IsIdle(UIComponent component) =>
+            TracksParents(component) && !(component.GetType().Assembly == Framework ? component.isVisible : ParentsVisible(component));
 
         // What mods add to the game's windows needs no updates while those are hidden. FPS Booster skips
         // them too. Windows of a mod's own type may do other work in Update.
         private static bool CanSleep(UIComponent component)
         {
-            if (!IsAdapted(component.GetType())) return false;
-            var top = component;
-            while (top.parent != null)
+            UIComponent top = null;
+            for (var c = component; c != null; c = c.parent)
             {
-                top = top.parent;
-                if (!IsAdapted(top.GetType())) return false;
+                if (!IsAdapted(c.GetType())) return false;
+                top = c;
             }
             return component.GetType().Assembly == Framework || top.GetType().Assembly == Framework;
         }
@@ -277,25 +276,23 @@ namespace Superthread.Rendering
         // come back in the meantime, or another one may have taken its place.
         private static void FindMovedChildren(UIComponent component)
         {
-            bool moved = false;
+            bool adding = false;
             for (int i = component.components.Count - 1; i >= 0; i--)
             {
                 var child = component.components[i];
-                if (child != null && child.parent == component && child.transform.parent == component.transform) continue;
-                moved = true;
+                if (child != null && child.parent == component && child.transform.parent == component.transform)
+                {
+                    adding |= child.zOrder < 0;
+                    continue;
+                }
+                ChildCount(component) = -1;
                 if (child != null) component.RemoveUIComponent(child);
             }
-            UpdateHierarchy(component, moved);
+            // Sorts the children. One that is just being added has no place yet and would end up first.
+            if (!adding) UpdateHierarchy(component, false);
         }
 
-        // Only when it is about to show: this also runs while a child is being added, which has no place
-        // among the others yet and would end up first.
-        private static void BeforeVisibilityChange(UIComponent __instance, bool parentVisible)
-        {
-            if (IsAsleep(__instance) && IsShown(__instance, parentVisible)) FindMovedChildren(__instance);
-        }
-
-        private static void BeforeRelease(UIComponent __instance)
+        private static void BeforeVisibilityChange(UIComponent __instance)
         {
             if (IsAsleep(__instance)) FindMovedChildren(__instance);
         }
