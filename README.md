@@ -7,6 +7,16 @@ simulation thread is the bottleneck: it moves every car and pedestrian one after
 other cores idle. This mod spreads that work across the cores, removes a pathfinding throttle and
 raises the frame rate.
 
+Measured in a 138k city at speed 3 on 8 cores, with and without Superthread and with about 30 other
+mods both times:
+
+| | Without | With Superthread |
+|---|---|---|
+| Frame rate, looking down on the city | 33 FPS | 189 FPS |
+| Frame rate, closer in | 23 FPS | 78 FPS |
+| Frame rate, street level | 20 FPS | 55 FPS |
+| Simulation frames per second | 120 | 240 (full speed) |
+
 The [Superthread website](https://superthread.lukaswiklund.se) has an install guide, benchmarks and
 mod compatibility.
 
@@ -29,14 +39,10 @@ mod compatibility.
   building and road, most of which turn out to be too far away to draw. Worker threads now do that
   while the main thread draws other things, which leaves it only the drawing itself. Hidden buttons
   and panels also stop making the game rebuild its whole interface every frame: their changes wait up
-  to 0.1 s. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city,
-  from 57 to 76 closer in and from 45 to 60 at street level (with hidden buttons
-  and panels already off).
+  to 0.1 s.
 - **Hidden buttons and panels turned off.** The game updates every button, label and panel each frame,
-  also the hidden ones: about 28,000 in that city, of which 200 were visible. *Turn off hidden buttons
-  and panels until they are shown* stops that. In that city the frame rate went from 46 to 187 FPS
-  looking down on the city and from 27 to 56 at street level. This does nothing when FPS Booster is
-  installed.
+  also the hidden ones: about 28,000 in the city above, of which 200 were visible. *Turn off hidden
+  buttons and panels until they are shown* stops that. This does nothing when FPS Booster is installed.
 - **Pathfinding stalls.** The game (and TM:PE) put the simulation thread to sleep whenever a
   pathfinder has a backlog. *Balanced* (default) only backs off when far behind; *Off* never
   sleeps; *Vanilla* keeps the game's behaviour. The mod can also add pathfinding threads.

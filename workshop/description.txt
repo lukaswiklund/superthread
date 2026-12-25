@@ -1,5 +1,13 @@
 Makes the simulation use more than one CPU core. In big cities the simulation thread is the bottleneck: it moves every car and pedestrian one after another while the other cores idle. Superthread spreads that work across the cores, removes a pathfinding throttle and raises the frame rate.
 
+Measured in a 138k city at speed 3 on 8 cores, with and without Superthread and with about 30 other mods both times:
+[list]
+[*]Looking down on the city: 33 → 189 FPS
+[*]Closer in: 23 → 78 FPS
+[*]Street level: 20 → 55 FPS
+[*]Simulation frames per second: 120 → 240 (full speed)
+[/list]
+
 [b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2040656402]Harmony[/url].[/b]
 
 Install guide, benchmarks and mod compatibility: [url=https://superthread.lukaswiklund.se]Superthread website[/url]
@@ -11,8 +19,8 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 [*][b]Vehicles and pedestrians on all cores.[/b] Each frame, the vehicles and pedestrians the game would step one by one are grouped into 512 m map tiles. Tiles run on a pool of worker threads, and no two neighbouring tiles run at the same time, so everything a car or pedestrian reads and writes around itself (lanes, nearby vehicles, traffic lights) stays with one thread.
 [*][b]Land value and service coverage on all cores.[/b] The cells the game recalculates each frame are calculated on the worker threads first, and the game's loop then uses the results in its usual order.
 [*][b]Lock points.[/b] Anything that reaches further (spawning or releasing objects, buildings' vehicle and citizen lists, transfer offers, money, pathfinding requests) runs under one lock, so those calls still happen one at a time.
-[*][b]Faster rendering.[/b] Worker threads work out which vehicles, and which props and trees of buildings and roads, are visible and where, so the main thread only has to draw them, and hidden buttons and panels no longer make the game rebuild its whole interface every frame. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city and from 45 to 60 at street level (with hidden buttons and panels already off).
-[*][b]Hidden buttons and panels turned off.[/b] The game updates every button, label and panel each frame, also the hidden ones: about 28,000 in that city, of which 200 were visible. Superthread turns them off until they are shown. In that city the frame rate went from 46 to 187 FPS looking down on the city and from 27 to 56 at street level. This does nothing when FPS Booster is installed.
+[*][b]Faster rendering.[/b] Worker threads work out which vehicles, and which props and trees of buildings and roads, are visible and where, so the main thread only has to draw them, and hidden buttons and panels no longer make the game rebuild its whole interface every frame.
+[*][b]Hidden buttons and panels turned off.[/b] The game updates every button, label and panel each frame, also the hidden ones: about 28,000 in the city above, of which 200 were visible. Superthread turns them off until they are shown. This does nothing when FPS Booster is installed.
 [*][b]Pathfinding stalls.[/b] The game (and TM:PE) put the simulation thread to sleep whenever a pathfinder has a backlog. [i]Balanced[/i] (default) only backs off when far behind; [i]Off[/i] never sleeps; [i]Vanilla[/i] keeps the game's behaviour. The mod can also add pathfinding threads.
 [*][b]Speed 3 setting.[/b] Speed 3 runs at 4× speed 1. [i]Speed 3 runs at[/i] can lower that to 3× for a higher rendering frame rate, or raise it to 6× or 8× when the CPU can keep up.
 [*][b]Statistics window.[/b] Press Ctrl+Alt+P in a city for simulation frames per second, the slowest managers, what runs in parallel, and an A/B benchmark that alternates parallel on and off and reports both rates.
