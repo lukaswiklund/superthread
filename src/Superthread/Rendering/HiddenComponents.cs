@@ -154,6 +154,8 @@ namespace Superthread.Rendering
         private static void Wake(UIComponent component)
         {
             RenderOrder(component) = 0;
+            // Has the next Update number the children again, without those destroyed in the meantime.
+            ChildCount(component) = -1;
             // Unity does not tell a disabled component that its object was deactivated.
             if (!component.gameObject.activeInHierarchy) component.OnDisable();
             Switch(component, true);
