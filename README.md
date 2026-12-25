@@ -7,15 +7,15 @@ simulation thread is the bottleneck: it moves every car and pedestrian one after
 other cores idle. This mod spreads that work across the cores, removes a pathfinding throttle and
 raises the frame rate.
 
-Measured in a 138k city at speed 3 on 8 cores, with and without Superthread and with about 30 other
-mods both times:
+Measured in a 138k city at speed 3 and 2560×1440 on 8 cores, with and without Superthread and with
+about 30 other mods both times:
 
 | | Without | With Superthread |
 |---|---|---|
-| Frame rate, looking down on the city | 33 FPS | 189 FPS |
-| Frame rate, closer in | 23 FPS | 78 FPS |
-| Frame rate, street level | 20 FPS | 55 FPS |
-| Simulation frames per second | 120 | 240 (full speed) |
+| Frame rate, looking down on the city | 43 FPS | 189 FPS |
+| Frame rate, closer in | 27 FPS | 78 FPS |
+| Frame rate, street level | 23 FPS | 57 FPS |
+| Simulation frames per second | 115 | 240 (full speed) |
 
 The [Superthread website](https://superthread.lukaswiklund.se) has an install guide, benchmarks and
 mod compatibility.

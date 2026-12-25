@@ -1,11 +1,11 @@
 Makes the simulation use more than one CPU core. In big cities the simulation thread is the bottleneck: it moves every car and pedestrian one after another while the other cores idle. Superthread spreads that work across the cores, removes a pathfinding throttle and raises the frame rate.
 
-Measured in a 138k city at speed 3 on 8 cores, with and without Superthread and with about 30 other mods both times:
+Measured in a 138k city at speed 3 and 2560×1440 on 8 cores, with and without Superthread and with about 30 other mods both times:
 [list]
-[*]Looking down on the city: 33 → 189 FPS
-[*]Closer in: 23 → 78 FPS
-[*]Street level: 20 → 55 FPS
-[*]Simulation frames per second: 120 → 240 (full speed)
+[*]Looking down on the city: 43 → 189 FPS
+[*]Closer in: 27 → 78 FPS
+[*]Street level: 23 → 57 FPS
+[*]Simulation frames per second: 115 → 240 (full speed)
 [/list]
 
 [b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2040656402]Harmony[/url].[/b]
