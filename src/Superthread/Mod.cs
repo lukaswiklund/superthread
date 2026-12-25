@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using CitiesHarmony.API;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
@@ -62,8 +63,7 @@ namespace Superthread
             RenderStage.Stop();
             Engine.Stop();
             if (!HarmonyHelper.IsHarmonyInstalled) return;
-            Overlay.Destroy();
-            HiddenComponents.Stop();
+            Loading.StopInterface();
             Patcher.UnpatchAll();
         }
 
@@ -89,7 +89,7 @@ namespace Superthread
             rendering.AddCheckbox("Turn off hidden buttons and panels until they are shown (FPS Booster already does this)", s.SleepingInterface, value =>
             {
                 Change(() => s.SleepingInterface = value);
-                if (HarmonyHelper.IsHarmonyInstalled) HiddenComponents.Apply();
+                if (HarmonyHelper.IsHarmonyInstalled) ApplyHidden();
             });
 
             var pathfinding = helper.AddGroup("Pathfinding");
@@ -102,6 +102,10 @@ namespace Superthread
             pathfinding.AddDropdown("When pathfinding falls behind", ThrottleOptions, (int)s.PathfindThrottle,
                 index => Change(() => s.PathfindThrottle = (PathfindThrottle)index));
         }
+
+        // Cannot be compiled without Harmony, like Loading.StartRendering.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyHidden() => HiddenComponents.Apply();
 
         private static void Change(Action apply, bool restart = false, bool reevaluate = false)
         {

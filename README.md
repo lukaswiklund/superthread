@@ -75,8 +75,8 @@ mod compatibility.
   roadside props are drawn, the game draws all of those itself, and it draws everything itself when a
   worker fails.
 - Hidden parts of the interface that other mods add to the game's windows are turned off too, and
-  those mods' layouts still see them as on. Mods' own windows stay on, and so does any part whose code
-  turns parts on and off itself.
+  those mods' layouts still see them as on. Mods' own kinds of windows stay on, and so does any part
+  whose code turns parts on and off itself or opts out of FPS Booster.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 

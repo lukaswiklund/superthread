@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Superthread.Parallel;
 using Superthread.Pathfinding;
 using Superthread.Rendering;
@@ -20,27 +21,30 @@ namespace Superthread
         public static void StartCity()
         {
             Engine.Start();
-            // Without Harmony these classes cannot be loaded; the notice says that it is missing.
-            if (HarmonyHelper.IsHarmonyInstalled)
-            {
-                PathfindThreads.Apply();
-                RenderStage.Start();
-                HiddenComponents.Start();
-                Overlay.Create();
-            }
-            else
-            {
-                LoadNotice.Show();
-            }
+            if (HarmonyHelper.IsHarmonyInstalled) StartRendering();
+            else LoadNotice.Show();
+        }
+
+        // Without Harmony these classes cannot be loaded, and neither can a method that mentions them.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void StartRendering()
+        {
+            PathfindThreads.Apply();
+            RenderStage.Start();
+            HiddenComponents.Start();
+            Overlay.Create();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void StopInterface()
+        {
+            Overlay.Destroy();
+            HiddenComponents.Stop();
         }
 
         public override void OnLevelUnloading()
         {
-            if (HarmonyHelper.IsHarmonyInstalled)
-            {
-                Overlay.Destroy();
-                HiddenComponents.Stop();
-            }
+            if (HarmonyHelper.IsHarmonyInstalled) StopInterface();
             RenderStage.Stop();
             Engine.Stop();
         }

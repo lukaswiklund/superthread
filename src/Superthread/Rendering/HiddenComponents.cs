@@ -57,8 +57,9 @@ namespace Superthread.Rendering
         {
             s_harmony = harmony;
             s_adapted.Clear();
-            foreach (string name in new[] { "InitializeParentVisibilityCache", "RefreshParentVisibilityCache", "ReleaseParentVisibilityCache" })
+            foreach (string name in new[] { "InitializeParentVisibilityCache", "RefreshParentVisibilityCache" })
                 harmony.Patch(AccessTools.Method(typeof(UIComponent), name), prefix: Own(nameof(BeforeVisibilityChange)), postfix: Own(nameof(AfterVisibilityChange)));
+            harmony.Patch(AccessTools.Method(typeof(UIComponent), "ReleaseParentVisibilityCache"), prefix: Own(nameof(BeforeRelease)), postfix: Own(nameof(AfterVisibilityChange)));
 
             foreach (var type in Framework.GetTypes().Where(t => typeof(UIComponent).IsAssignableFrom(t))) PatchLifecycle(type);
 
@@ -169,12 +170,14 @@ namespace Superthread.Rendering
             }
         }
 
+        private static bool IsIdle(UIComponent component) => TracksParents(component) && !IsShown(component, ParentsVisible(component));
+
         // A mod's own component may show itself in Update, so it only counts as hidden inside something hidden.
-        private static bool IsIdle(UIComponent component) =>
-            TracksParents(component) && !(component.GetType().Assembly == Framework ? component.isVisible : ParentsVisible(component));
+        private static bool IsShown(UIComponent component, bool parentsVisible) =>
+            parentsVisible && (component.isVisibleSelf || component.GetType().Assembly != Framework);
 
         // What mods add to the game's windows needs no updates while those are hidden. FPS Booster skips
-        // them too. Windows of their own may do other work in Update.
+        // them too. Windows of a mod's own type may do other work in Update.
         private static bool CanSleep(UIComponent component)
         {
             if (!IsAdapted(component.GetType())) return false;
@@ -205,7 +208,7 @@ namespace Superthread.Rendering
                 if (nested.Any(t => t.IsGenericType)) return false;
                 var declared = AccessTools.GetDeclaredMethods(type);
                 var patched = declared.Where(m => Lifecycle.Contains(m.Name) && m.GetParameters().Length == 0).ToList();
-                if (patched.Any(m => !m.IsVirtual) || declared.Any(m => m.Name == "OnGUI" || m.Name == "FixedUpdate")) return false;
+                if (patched.Any(m => !m.IsVirtual) || declared.Any(m => m.Name == "OnGUI" || m.Name == "FixedUpdate" || OptsOut(m))) return false;
 
                 var readers = new List<MethodInfo>();
                 foreach (var method in declared.Concat(nested.SelectMany(AccessTools.GetDeclaredMethods)))
@@ -228,6 +231,10 @@ namespace Superthread.Rendering
                 return false;
             }
         }
+
+        // How mods tell FPS Booster that a component needs its updates while hidden. Each has its own copy of the attribute.
+        private static bool OptsOut(MethodInfo method) =>
+            method.GetCustomAttributes(false).Any(a => a.GetType().Name.Contains("FPSBoosterSkipOptimizations"));
 
         // The methods of other assemblies that a method calls. Harmony's own reader (PatchProcessor.ReadMethodBody)
         // also imports the types of local variables, and the game's Mono crashes on some of those.
@@ -281,15 +288,21 @@ namespace Superthread.Rendering
             UpdateHierarchy(component, moved);
         }
 
-        private static void BeforeVisibilityChange(UIComponent __instance)
+        // Only when it is about to show: this also runs while a child is being added, which has no place
+        // among the others yet and would end up first.
+        private static void BeforeVisibilityChange(UIComponent __instance, bool parentVisible)
         {
-            if (s_active && IsAsleep(__instance)) FindMovedChildren(__instance);
+            if (IsAsleep(__instance) && IsShown(__instance, parentVisible)) FindMovedChildren(__instance);
+        }
+
+        private static void BeforeRelease(UIComponent __instance)
+        {
+            if (IsAsleep(__instance)) FindMovedChildren(__instance);
         }
 
         // Runs for a component and everything in it whose visibility changes, before their events do.
         private static void AfterVisibilityChange(UIComponent __instance)
         {
-            if (!s_active) return;
             if (!IsIdle(__instance))
             {
                 if (IsAsleep(__instance)) Wake(__instance);
