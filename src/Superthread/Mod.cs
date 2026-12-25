@@ -63,6 +63,7 @@ namespace Superthread
             Engine.Stop();
             if (!HarmonyHelper.IsHarmonyInstalled) return;
             Overlay.Destroy();
+            HiddenComponents.Stop();
             Patcher.UnpatchAll();
         }
 
@@ -85,6 +86,11 @@ namespace Superthread
             var rendering = helper.AddGroup("Rendering");
             rendering.AddCheckbox("Faster rendering (vehicles, buildings and roads on more cores, fewer interface rebuilds)", s.FastRendering,
                 value => Change(() => s.FastRendering = value));
+            rendering.AddCheckbox("Turn off hidden buttons and panels until they are shown (FPS Booster already does this)", s.SleepingInterface, value =>
+            {
+                Change(() => s.SleepingInterface = value);
+                if (HarmonyHelper.IsHarmonyInstalled) HiddenComponents.Apply();
+            });
 
             var pathfinding = helper.AddGroup("Pathfinding");
             pathfinding.AddDropdown("Pathfinding threads (more apply right away; fewer after a restart)", PathfindOptions,

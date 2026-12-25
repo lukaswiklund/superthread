@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Reflection.Emit;
 using ColossalFramework;
 using ColossalFramework.UI;
@@ -19,6 +20,9 @@ namespace Superthread.Rendering
         private static readonly PoolList<UIFont> RebuildList = (PoolList<UIFont>)AccessTools.Field(typeof(UIFontManager), "sRebuildList").GetValue(null);
         private static readonly AccessTools.FieldRef<UIView, bool> IsDirty = AccessTools.FieldRefAccess<UIView, bool>("m_IsDirty");
         private static readonly AccessTools.FieldRef<UIComponent, bool> IsVisible = AccessTools.FieldRefAccess<UIComponent, bool>("m_IsVisible");
+        private static readonly AccessTools.FieldRef<UIComponent, int> RenderOrder = AccessTools.FieldRefAccess<UIComponent, int>("m_RenderOrder");
+        private static readonly MethodInfo TopLevelComponents = AccessTools.Method(typeof(UIView), "GetTopLevelComponents");
+        private static readonly MethodInfo UpdateRenderOrder = AccessTools.Method(typeof(UIView), "UpdateRenderOrder");
 
         private static UIView s_waiting;
         private static float s_lastRebuild;
@@ -27,6 +31,11 @@ namespace Superthread.Rendering
 
         // The bar that fills up behind the date as the day passes.
         private static UIComponent s_clock;
+
+        private static bool s_orderHidden;
+
+        // FPS Booster renames the interface's Update methods and skips hidden components itself.
+        public static bool CanSkipHidden { get; } = AccessTools.DeclaredMethod(typeof(UIComponent), "Update") != null;
 
         public static void Patch(Harmony harmony)
         {
@@ -38,6 +47,15 @@ namespace Superthread.Rendering
                 prefix: new HarmonyMethod(typeof(UiRendering), nameof(BeforeVisibilityChange)));
             harmony.Patch(AccessTools.PropertySetter(typeof(UITextComponent), nameof(UITextComponent.textColor)),
                 prefix: new HarmonyMethod(typeof(UiRendering), nameof(BeforeTextColorChange)));
+
+            if (!CanSkipHidden) return;
+            harmony.Patch(AccessTools.Method(typeof(UIComponent), nameof(UIComponent.Raycast), new[] { typeof(Ray), typeof(IList<UIHitInfo>) }),
+                prefix: new HarmonyMethod(typeof(UiRendering), nameof(BeforeRaycast)));
+            harmony.Patch(AccessTools.Method(typeof(UIComponent), "SetRenderOrder"),
+                prefix: new HarmonyMethod(typeof(UiRendering), nameof(BeforeSetRenderOrder)));
+            harmony.Patch(AccessTools.Method(typeof(UIView), "OnResolutionChanged", new[] { typeof(Vector2), typeof(Vector2) }),
+                prefix: new HarmonyMethod(typeof(UiRendering), nameof(BeforeResolutionChange)));
+            HiddenComponents.Patch(harmony);
         }
 
         public static void Prepare()
@@ -85,6 +103,30 @@ namespace Superthread.Rendering
             return !Settings.Current.FastRendering || current.r != value.r || current.g != value.g || current.b != value.b || current.a != value.a;
         }
 
+        // Finds what is under the mouse. The original goes through hidden components as well, although
+        // neither they nor anything in them can be hit.
+        private static bool BeforeRaycast(UIComponent __instance) => __instance.isVisible || !Settings.Current.FastRendering;
+
+        // Numbers all components in drawing order before each rebuild. What is inside a hidden one gets
+        // its numbers in the rebuild that shows it.
+        private static bool BeforeSetRenderOrder(UIComponent __instance, ref int order)
+        {
+            if (HiddenComponents.IsAsleep(__instance)) return false;
+            if (__instance.isVisibleSelf || s_orderHidden || !Settings.Current.FastRendering) return true;
+            RenderOrder(__instance) = ++order;
+            return false;
+        }
+
+        // Scales every component, hidden or not, in drawing order.
+        private static void BeforeResolutionChange(UIView __instance)
+        {
+            HiddenComponents.WakeAll();
+            s_orderHidden = true;
+            using (var components = (PoolList<UIComponent>)TopLevelComponents.Invoke(__instance, null))
+                UpdateRenderOrder.Invoke(__instance, new object[] { components });
+            s_orderHidden = false;
+        }
+
         // The two managers that ask for the characters of city, street and district names return unless
         // their font is dirty. Other listeners may not.
         private static bool CallbacksNeedDirtyFont()
@@ -102,6 +144,7 @@ namespace Superthread.Rendering
         // font the original walks every text component in the game without doing anything.
         private static bool BeforeRebuildCheck(ref bool __result)
         {
+            HiddenComponents.Step();
             if ((object)s_waiting != null)
             {
                 float now = Time.realtimeSinceStartup;

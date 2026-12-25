@@ -25,6 +25,7 @@ namespace Superthread
             {
                 PathfindThreads.Apply();
                 RenderStage.Start();
+                HiddenComponents.Start();
                 Overlay.Create();
             }
             else
@@ -35,7 +36,11 @@ namespace Superthread
 
         public override void OnLevelUnloading()
         {
-            if (HarmonyHelper.IsHarmonyInstalled) Overlay.Destroy();
+            if (HarmonyHelper.IsHarmonyInstalled)
+            {
+                Overlay.Destroy();
+                HiddenComponents.Stop();
+            }
             RenderStage.Stop();
             Engine.Stop();
         }
