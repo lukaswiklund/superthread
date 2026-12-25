@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using ColossalFramework;
 using ColossalFramework.UI;
 using HarmonyLib;
@@ -33,27 +34,33 @@ namespace Superthread.Rendering
         private static readonly Assembly Framework = typeof(UIComponent).Assembly;
         private static readonly AccessTools.FieldRef<UIComponent, int> RenderOrder = AccessTools.FieldRefAccess<UIComponent, int>("m_RenderOrder");
         private static readonly AccessTools.FieldRef<UIComponent, bool> TracksParents = AccessTools.FieldRefAccess<UIComponent, bool>("m_ParentVisibilityCacheInitialized");
+        private static readonly AccessTools.FieldRef<UIComponent, bool> ParentsVisible = AccessTools.FieldRefAccess<UIComponent, bool>("m_CachedParentsVisible");
+        private static readonly MethodInfo EnabledGetter = AccessTools.PropertyGetter(typeof(Behaviour), nameof(Behaviour.enabled));
+        private static readonly string[] Lifecycle = { "Awake", "OnEnable", "OnDisable", "OnDestroy" };
         private static readonly Action<UIComponent, bool> UpdateHierarchy =
             (Action<UIComponent, bool>)Delegate.CreateDelegate(typeof(Action<UIComponent, bool>), AccessTools.Method(typeof(UIComponent), "UpdateComponentHierarchy"));
 
-        private static readonly Dictionary<Type, bool> s_canSleep = new Dictionary<Type, bool>();
+        private static readonly Dictionary<short, OpCode> Codes =
+            typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (OpCode)f.GetValue(null)).ToDictionary(c => c.Value);
+
+        // The metadata table in the top byte of a call's token.
+        private const byte MemberReference = 0x0A;
+
+        private static readonly Dictionary<Type, bool> s_adapted = new Dictionary<Type, bool>();
         private static readonly Queue<Candidate> s_candidates = new Queue<Candidate>();
+        private static Harmony s_harmony;
         private static bool s_inCity;
         private static bool s_active;
         private static bool s_switching;
 
         public static void Patch(Harmony harmony)
         {
+            s_harmony = harmony;
+            s_adapted.Clear();
             foreach (string name in new[] { "InitializeParentVisibilityCache", "RefreshParentVisibilityCache", "ReleaseParentVisibilityCache" })
                 harmony.Patch(AccessTools.Method(typeof(UIComponent), name), prefix: Own(nameof(BeforeVisibilityChange)), postfix: Own(nameof(AfterVisibilityChange)));
 
-            foreach (var type in Framework.GetTypes().Where(CanSleep))
-            {
-                PatchDeclared(harmony, type, "Awake", postfix: Own(nameof(AfterAwake)));
-                PatchDeclared(harmony, type, "OnEnable", prefix: Own(nameof(BeforeEnable)), postfix: Own(nameof(AfterEnable)));
-                PatchDeclared(harmony, type, "OnDisable", prefix: Own(nameof(BeforeDisable)));
-                PatchDeclared(harmony, type, "OnDestroy", prefix: Own(nameof(BeforeDestroy)));
-            }
+            foreach (var type in Framework.GetTypes().Where(t => typeof(UIComponent).IsAssignableFrom(t))) PatchLifecycle(type);
 
             // What else looks at the enabled state of a component that may be hidden.
             var transpiler = Own(nameof(EnabledTranspiler));
@@ -64,10 +71,18 @@ namespace Superthread.Rendering
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HiddenComponents), name);
 
-        private static void PatchDeclared(Harmony harmony, Type type, string name, HarmonyMethod prefix = null, HarmonyMethod postfix = null)
+        private static void PatchLifecycle(Type type)
+        {
+            PatchDeclared(type, "Awake", postfix: Own(nameof(AfterAwake)));
+            PatchDeclared(type, "OnEnable", prefix: Own(nameof(BeforeEnable)), postfix: Own(nameof(AfterEnable)));
+            PatchDeclared(type, "OnDisable", prefix: Own(nameof(BeforeDisable)));
+            PatchDeclared(type, "OnDestroy", prefix: Own(nameof(BeforeDestroy)));
+        }
+
+        private static void PatchDeclared(Type type, string name, HarmonyMethod prefix = null, HarmonyMethod postfix = null)
         {
             var method = AccessTools.DeclaredMethod(type, name, Type.EmptyTypes);
-            if (method != null) harmony.Patch(method, prefix, postfix);
+            if (method != null) s_harmony.Patch(method, prefix, postfix);
         }
 
         public static void Start()
@@ -116,15 +131,15 @@ namespace Superthread.Rendering
             for (int i = 0; i < MaxPerFrame && s_candidates.Count > 0 && Time.frameCount - s_candidates.Peek().Frame >= MinFrames; i++)
             {
                 var component = s_candidates.Dequeue().Component;
-                if (component != null && !component.isVisible && TracksParents(component) && component.isActiveAndEnabled && IsOutsideMods(component))
-                    Sleep(component);
+                if (component == null || !IsIdle(component) || !component.isActiveAndEnabled || !CanSleep(component)) continue;
+                if (HasOpenPopup(component)) Enqueue(component);
+                else Sleep(component);
             }
         }
 
         private static void Enqueue(UIComponent component)
         {
-            if (s_active && CanSleep(component.GetType()))
-                s_candidates.Enqueue(new Candidate { Component = component, Frame = Time.frameCount });
+            if (s_active) s_candidates.Enqueue(new Candidate { Component = component, Frame = Time.frameCount });
         }
 
         private static void Sleep(UIComponent component)
@@ -154,25 +169,102 @@ namespace Superthread.Rendering
             }
         }
 
-        // Drop-downs, scroll bars, tab strips and the like also do something in Update while they are
-        // hidden. UIPanel only does once it is visible.
-        private static bool CanSleep(Type type)
+        // A mod's own component may show itself in Update, so it only counts as hidden inside something hidden.
+        private static bool IsIdle(UIComponent component) =>
+            TracksParents(component) && !(component.GetType().Assembly == Framework ? component.isVisible : ParentsVisible(component));
+
+        // What mods add to the game's windows needs no updates while those are hidden. FPS Booster skips
+        // them too. Windows of their own may do other work in Update.
+        private static bool CanSleep(UIComponent component)
         {
-            if (s_canSleep.TryGetValue(type, out bool result)) return result;
-            result = type.Assembly == Framework && typeof(UIComponent).IsAssignableFrom(type) &&
-                IsHarmless(type.GetMethod("Update")) && IsHarmless(type.GetMethod("LateUpdate"));
-            return s_canSleep[type] = result;
+            if (!IsAdapted(component.GetType())) return false;
+            var top = component;
+            while (top.parent != null)
+            {
+                top = top.parent;
+                if (!IsAdapted(top.GetType())) return false;
+            }
+            return component.GetType().Assembly == Framework || top.GetType().Assembly == Framework;
         }
 
-        private static bool IsHarmless(MethodInfo update) => update.DeclaringType == typeof(UIComponent) || update.DeclaringType == typeof(UIPanel);
-
-        // Mods' panels have layouts of their own, which skip disabled children.
-        private static bool IsOutsideMods(UIComponent component)
+        private static bool IsAdapted(Type type)
         {
-            for (var parent = component.parent; parent != null; parent = parent.parent)
-                if (parent.GetType().Assembly != Framework) return false;
-            return true;
+            if (type.Assembly == Framework) return true;
+            if (!s_adapted.TryGetValue(type, out bool result))
+                s_adapted[type] = result = IsAdapted(type.BaseType) && Adapt(type);
+            return result;
         }
+
+        // Mods' layouts skip disabled children, so they get to see sleeping ones as enabled. Types that
+        // cannot be adapted stay on, with everything in them.
+        private static bool Adapt(Type type)
+        {
+            try
+            {
+                var nested = type.GetNestedTypes(AccessTools.all);
+                if (nested.Any(t => t.IsGenericType)) return false;
+                var declared = AccessTools.GetDeclaredMethods(type);
+                var patched = declared.Where(m => Lifecycle.Contains(m.Name) && m.GetParameters().Length == 0).ToList();
+                if (patched.Any(m => !m.IsVirtual) || declared.Any(m => m.Name == "OnGUI" || m.Name == "FixedUpdate")) return false;
+
+                var readers = new List<MethodInfo>();
+                foreach (var method in declared.Concat(nested.SelectMany(AccessTools.GetDeclaredMethods)))
+                {
+                    if (method.IsGenericMethod) return false;
+                    var calls = Calls(method).Where(m => m.DeclaringType == typeof(Behaviour)).ToList();
+                    if (calls.Any(m => m.Name != EnabledGetter.Name)) return false;
+                    if (calls.Count > 0) readers.Add(method);
+                }
+                // Harmony cannot patch these reliably.
+                if (type.IsGenericType && patched.Count + readers.Count > 0) return false;
+
+                PatchLifecycle(type);
+                foreach (var reader in readers) s_harmony.Patch(reader, transpiler: Own(nameof(EnabledTranspiler)));
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"Hidden {type.FullName} components stay on: {e.Message}");
+                return false;
+            }
+        }
+
+        // The methods of other assemblies that a method calls. Harmony's own reader (PatchProcessor.ReadMethodBody)
+        // also imports the types of local variables, and the game's Mono crashes on some of those.
+        private static IEnumerable<MethodBase> Calls(MethodInfo method)
+        {
+            var typeArguments = method.DeclaringType.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
+            byte[] il = method.GetMethodBody()?.GetILAsByteArray() ?? new byte[0];
+            for (int i = 0; i < il.Length;)
+            {
+                int value = il[i++];
+                var code = Codes[(short)(value == 0xFE ? value << 8 | il[i++] : value)];
+                if ((code == OpCodes.Call || code == OpCodes.Callvirt) && il[i + 3] == MemberReference)
+                    yield return method.Module.ResolveMethod(BitConverter.ToInt32(il, i), typeArguments, null);
+                i += OperandSize(code, il, i);
+            }
+        }
+
+        private static int OperandSize(OpCode code, byte[] il, int position)
+        {
+            switch (code.OperandType)
+            {
+                case OperandType.InlineNone: return 0;
+                case OperandType.ShortInlineBrTarget:
+                case OperandType.ShortInlineI:
+                case OperandType.ShortInlineVar: return 1;
+                case OperandType.InlineVar: return 2;
+                case OperandType.InlineI8:
+                case OperandType.InlineR: return 8;
+                case OperandType.InlineSwitch: return 4 + 4 * BitConverter.ToInt32(il, position);
+                default: return 4;
+            }
+        }
+
+        // Closes in Update once something else is clicked.
+        private static bool HasOpenPopup(UIComponent component) =>
+            (component is UIDropDown || component is UICheckboxDropDown || component is UIColorField) &&
+            (UnityEngine.Object)AccessTools.Field(component.GetType(), "m_Popup").GetValue(component) != null;
 
         // Update notices when a mod has moved children by their transforms. Here a child may have left and
         // come back in the meantime, or another one may have taken its place.
@@ -198,7 +290,7 @@ namespace Superthread.Rendering
         private static void AfterVisibilityChange(UIComponent __instance)
         {
             if (!s_active) return;
-            if (__instance.isVisible || !TracksParents(__instance))
+            if (!IsIdle(__instance))
             {
                 if (IsAsleep(__instance)) Wake(__instance);
             }
@@ -211,7 +303,7 @@ namespace Superthread.Rendering
         // A clone of a component that was asleep: it has never been enabled, so this is no waking up.
         private static void AfterAwake(UIComponent __instance, MethodBase __originalMethod)
         {
-            if (!IsAsleep(__instance) || __instance.GetType().GetMethod("Awake").DeclaringType != __originalMethod.DeclaringType) return;
+            if (!IsAsleep(__instance) || AccessTools.Method(__instance.GetType(), "Awake", Type.EmptyTypes).DeclaringType != __originalMethod.DeclaringType) return;
             RenderOrder(__instance) = -1;
             __instance.enabled = true;
         }
@@ -241,12 +333,11 @@ namespace Superthread.Rendering
 
         private static IEnumerable<CodeInstruction> EnabledTranspiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var target = AccessTools.PropertyGetter(typeof(Behaviour), nameof(Behaviour.enabled));
-            var result = Patcher.Redirect(instructions, m => m == target, AccessTools.Method(typeof(HiddenComponents), nameof(IsEnabled)), out int count);
-            if (count != 1) Log.Warning($"Unexpected {original.DeclaringType?.Name}.{original.Name} shape: {count} enabled checks rewritten");
+            var result = Patcher.Redirect(instructions, m => m == EnabledGetter, AccessTools.Method(typeof(HiddenComponents), nameof(IsEnabled)), out int count);
+            if (count == 0) Log.Warning($"Unexpected {original.DeclaringType?.Name}.{original.Name} shape: no enabled check rewritten");
             return result;
         }
 
-        private static bool IsEnabled(UIComponent component) => component.enabled || IsAsleep(component);
+        private static bool IsEnabled(Behaviour behaviour) => behaviour.enabled || behaviour is UIComponent component && IsAsleep(component);
     }
 }
