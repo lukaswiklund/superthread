@@ -27,9 +27,10 @@ Source code (MIT license): [url=https://github.com/lukaswiklund/superthread]gith
 Every option can be changed in game. For the game's own behaviour, turn the parallel options and [i]Faster rendering[/i] off, and set [i]Speed 3 runs at[/i] to 4×, [i]When pathfinding falls behind[/i] to [i]Vanilla[/i] and [i]Pathfinding threads[/i] to [i]Leave as is[/i] (threads already added stay until a restart).
 
 [h1]Compatibility[/h1]
-Confirmed by running these mods together in a 138k-population, 81-tile city: 19 benchmark runs at speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
+Except where noted, confirmed by running these mods together in a 138k-population, 81-tile city: 19 benchmark runs at speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
 [list]
 [*][b]Reviewed patches on the parallel code[/b] (trusted, so everything stays parallel): Traffic Manager: President Edition 11.9.4 (other versions make the AI types it patches run one by one), Node Controller Renewal, More Vehicles Renewed, More CitizenUnits, 81 Tiles 2.
+[*][b]Reviewed from source code only[/b] (also trusted, but not part of those runs): Emergency Vehicle Priority.
 [*][b]No patches on the parallel code:[/b] Advanced Stop Selection, Achieve It!, Broken Node Detector, Bulldoze It!, CSL Map View, Empty It!, Extra Landscaping Tools, FPS Booster (with Patch Loader), FPS Camera, Harmony, Hide Crosswalks: Renewed, Hide It!, Line Color Initializer, Loading Screen Mod Revisited, Move It, Network Anarchy, Network Multitool, Parallel Road Tool, Public Transport Info, Render It!, Skyve, Stats, Toggleable Whiteness, Traffic Volume, Unified UI, Unlimited Outside Connections Revisited.
 [/list]
 

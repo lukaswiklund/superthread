@@ -71,12 +71,14 @@ and *Pathfinding threads* to *Leave as is* (threads already added stay until a r
 
 ## Compatibility
 
-Confirmed by running these mods together in a 138k-population, 81-tile city: 19 benchmark runs at
-speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
+Except where noted, confirmed by running these mods together in a 138k-population, 81-tile city: 19
+benchmark runs at speed 2, speed 3 and up to 8× speed 1, with no simulation errors.
 
 - **Reviewed patches on the parallel code** (trusted, so everything stays parallel):
   Traffic Manager: President Edition 11.9.4 (other versions make the AI types it patches run
   one by one), Node Controller Renewal, More Vehicles Renewed, More CitizenUnits, 81 Tiles 2.
+- **Reviewed from source code only** (also trusted, but not part of those runs): Emergency Vehicle
+  Priority.
 - **No patches on the parallel code:** Advanced Stop Selection, Achieve It!, Broken Node Detector,
   Bulldoze It!, CSL Map View, Empty It!, Extra Landscaping Tools, FPS Booster (with Patch Loader),
   FPS Camera, Harmony, Hide Crosswalks: Renewed, Hide It!, Line Color Initializer, Loading Screen Mod
