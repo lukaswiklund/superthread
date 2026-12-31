@@ -35,7 +35,7 @@ namespace Superthread.Parallel
 
         // Mods whose patches on these hot paths were reviewed: they only read shared data, touch data of
         // the entity's own road segment, or swap buffer and map-size constants (MoreCitizenUnits, EightyOne2).
-        private static readonly string[] TrustedAssemblies = { "NodeControllerRenewal", "MoreVehicles", "MoreCitizenUnits", "EightyOne2" };
+        private static readonly string[] TrustedAssemblies = { "NodeControllerRenewal", "MoreVehicles", "MoreCitizenUnits", "EightyOne2", "EmergencyVehiclePriority" };
 
         // TM:PE internals change between releases; only the reviewed release is trusted.
         private static readonly Version TmpeAudited = new Version(11, 9, 4);
