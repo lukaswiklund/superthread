@@ -9,6 +9,12 @@ namespace Superthread
 {
     public sealed class Loading : LoadingExtensionBase
     {
+        // Runs while a city loads, before its vehicles are simulated.
+        public override void OnCreated(ILoading loading)
+        {
+            if (HarmonyHelper.IsHarmonyInstalled) Patcher.PatchTmpe();
+        }
+
         public override void OnLevelLoaded(LoadMode mode)
         {
             if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario &&

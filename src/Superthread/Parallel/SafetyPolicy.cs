@@ -113,7 +113,7 @@ namespace Superthread.Parallel
                 var untrusted = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
                     .Select(p => p.PatchMethod.DeclaringType?.Assembly)
                     .Where(a => a != null && !IsTrusted(a))
-                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (added with the game open; restart the game to fix this)" : ""))
+                    .Select(a => a.GetName().Name + (IsReviewedTmpe(a) ? " (updated with the game open; restart the game to fix this)" : ""))
                     .Distinct()
                     .ToList();
                 if (untrusted.Count == 0) continue;

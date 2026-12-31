@@ -49,11 +49,33 @@ namespace Superthread
 
             AtomicCounters.Patch(harmony);
 
+            InstallLocks(harmony, LockPoints.Collect());
+
+            PathfindThrottling.Patch(harmony);
+            SimulationSpeed.Patch(harmony);
+            ImmaterialStage.Patch(harmony);
+            RenderStage.Patch(harmony);
+        }
+
+        // Not before every mod is enabled: patching a method runs its class's static constructor, and
+        // TM:PE's sizes its vehicle array to the game's there. More Vehicles enlarges the game's when it
+        // is enabled, so an earlier TM:PE array is too short and simulation steps fail with index errors.
+        public static void PatchTmpe()
+        {
+            if (!Patched || LockPoints.LockedTmpe != null) return;
+            var harmony = new Harmony(HarmonyId);
+            InstallLocks(harmony, LockPoints.CollectTmpe());
+            PathfindThrottling.PatchTmpe(harmony);
+        }
+
+        private static void InstallLocks(Harmony harmony, List<MethodBase> methods)
+        {
+            if (methods.Count == 0) return;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             int locked = 0, failed = 0;
             var prefix = new HarmonyMethod(typeof(LockPoints), nameof(LockPoints.Prefix));
             var finalizer = new HarmonyMethod(typeof(LockPoints), nameof(LockPoints.Finalizer));
-            foreach (var method in LockPoints.Collect())
+            foreach (var method in methods)
             {
                 try
                 {
@@ -67,11 +89,6 @@ namespace Superthread
                 }
             }
             Log.Info($"Lock points installed on {locked} methods in {watch.ElapsedMilliseconds} ms" + (failed > 0 ? $", {failed} failed" : ""));
-
-            PathfindThrottling.Patch(harmony);
-            SimulationSpeed.Patch(harmony);
-            ImmaterialStage.Patch(harmony);
-            RenderStage.Patch(harmony);
         }
 
         public static void UnpatchAll()
