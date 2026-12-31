@@ -21,6 +21,9 @@ namespace Superthread
         // Prepares vehicles, buildings and roads for drawing on worker threads and skips redundant interface work.
         public bool FastRendering = true;
 
+        // Turns hidden buttons and panels off until they are shown.
+        public bool SleepingInterface = true;
+
         // 0 = automatic (logical cores / 4)
         public int WorkerThreads = 0;
 

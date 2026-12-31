@@ -7,6 +7,16 @@ simulation thread is the bottleneck: it moves every car and pedestrian one after
 other cores idle. This mod spreads that work across the cores, removes a pathfinding throttle and
 raises the frame rate.
 
+Measured in a 138k city at speed 3 and 2560×1440 on 8 cores, with and without Superthread and with
+about 30 other mods both times:
+
+| | Without | With Superthread |
+|---|---|---|
+| Frame rate, looking down on the city | 43 FPS | 189 FPS |
+| Frame rate, closer in | 27 FPS | 78 FPS |
+| Frame rate, street level | 23 FPS | 57 FPS |
+| Simulation frames per second | 115 | 240 (full speed) |
+
 The [Superthread website](https://superthread.lukaswiklund.se) has an install guide, benchmarks and
 mod compatibility.
 
@@ -29,8 +39,10 @@ mod compatibility.
   building and road, most of which turn out to be too far away to draw. Worker threads now do that
   while the main thread draws other things, which leaves it only the drawing itself. Hidden buttons
   and panels also stop making the game rebuild its whole interface every frame: their changes wait up
-  to 0.1 s. In a 138k city on 8 cores the frame rate went from 98 to 181 FPS looking down on the city,
-  from 57 to 76 closer in and from 45 to 60 at street level.
+  to 0.1 s.
+- **Hidden buttons and panels turned off.** The game updates every button, label and panel each frame,
+  also the hidden ones: about 28,000 in the city above, of which 200 were visible. *Turn off hidden
+  buttons and panels until they are shown* stops that. This does nothing when FPS Booster is installed.
 - **Pathfinding stalls.** The game (and TM:PE) put the simulation thread to sleep whenever a
   pathfinder has a backlog. *Balanced* (default) only backs off when far behind; *Off* never
   sleeps; *Vanilla* keeps the game's behaviour. The mod can also add pathfinding threads.
@@ -62,12 +74,16 @@ mod compatibility.
   tilt Node Controller has changed. When an unreviewed mod patches how vehicles, building props or
   roadside props are drawn, the game draws all of those itself, and it draws everything itself when a
   worker fails.
+- Hidden parts of the interface that other mods add to the game's windows are turned off too, and
+  those mods' layouts still see them as on. Mods' own kinds of windows stay on, and so does any part
+  whose code turns parts on and off itself or opts out of FPS Booster.
 - When the parallel simulation is off, or a mod keeps part of it on one thread, a message right
   after loading the city says so and why.
 
-Every option can be changed in game. For the game's own behaviour, turn the parallel options and
-*Faster rendering* off, and set *Speed 3 runs at* to 4×, *When pathfinding falls behind* to *Vanilla*
-and *Pathfinding threads* to *Leave as is* (threads already added stay until a restart).
+Every option can be changed in game. For the game's own behaviour, turn the parallel options,
+*Faster rendering* and *Turn off hidden buttons and panels until they are shown* off, and set
+*Speed 3 runs at* to 4×, *When pathfinding falls behind* to *Vanilla* and *Pathfinding threads* to
+*Leave as is* (threads already added stay until a restart).
 
 ## Compatibility
 
