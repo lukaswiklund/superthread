@@ -60,9 +60,12 @@ namespace Superthread
         // Not before every mod is enabled: patching a method runs its class's static constructor, and
         // TM:PE's sizes its vehicle array to the game's there. More Vehicles enlarges the game's when it
         // is enabled, so an earlier TM:PE array is too short and simulation steps fail with index errors.
-        public static void LockTmpe()
+        public static void PatchTmpe()
         {
-            if (Patched && LockPoints.LockedTmpe == null) InstallLocks(new Harmony(HarmonyId), LockPoints.CollectTmpe());
+            if (!Patched || LockPoints.LockedTmpe != null) return;
+            var harmony = new Harmony(HarmonyId);
+            InstallLocks(harmony, LockPoints.CollectTmpe());
+            PathfindThrottling.PatchTmpe(harmony);
         }
 
         private static void InstallLocks(Harmony harmony, List<MethodBase> methods)

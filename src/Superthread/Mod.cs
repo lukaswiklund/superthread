@@ -54,7 +54,7 @@ namespace Superthread
                 if (Singleton<LoadingManager>.exists && Singleton<LoadingManager>.instance.m_loadingComplete &&
                     Singleton<ToolManager>.instance.m_properties.m_mode == ItemClass.Availability.Game)
                 {
-                    Patcher.LockTmpe();
+                    Patcher.PatchTmpe();
                     Loading.StartCity();
                 }
             });
