@@ -17,13 +17,14 @@ namespace Superthread.Pathfinding
 
         public static int MaxQueue { get; private set; }
 
-        public static void Patch(Harmony harmony)
+        public static void Patch(Harmony harmony) =>
+            harmony.Patch(AccessTools.Method(typeof(PathManager), "SimulationStepImpl"), prefix: new HarmonyMethod(typeof(PathfindThrottling), nameof(Prefix)));
+
+        public static void PatchTmpe(Harmony harmony)
         {
-            var prefix = new HarmonyMethod(typeof(PathfindThrottling), nameof(Prefix));
-            harmony.Patch(AccessTools.Method(typeof(PathManager), "SimulationStepImpl"), prefix: prefix);
             var tmpe = AccessTools.TypeByName("TrafficManager.Custom.PathFinding.CustomPathManager");
             var tmpeStep = tmpe == null ? null : AccessTools.DeclaredMethod(tmpe, "SimulationStepImpl");
-            if (tmpeStep != null) harmony.Patch(tmpeStep, prefix: prefix);
+            if (tmpeStep != null) harmony.Patch(tmpeStep, prefix: new HarmonyMethod(typeof(PathfindThrottling), nameof(Prefix)));
         }
 
         private static bool Prefix(PathManager __instance)
