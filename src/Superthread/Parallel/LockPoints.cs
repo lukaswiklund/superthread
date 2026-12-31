@@ -92,7 +92,6 @@ namespace Superthread.Parallel
 
         public static List<MethodBase> CollectTmpe()
         {
-            var game = new HashSet<MethodBase>(s_methods);
             foreach (var entry in TmpeMethods)
             {
                 var type = AccessTools.TypeByName(entry.Key);
@@ -100,7 +99,7 @@ namespace Superthread.Parallel
                 AddDeclared(type, entry.Value);
                 LockedTmpe = type.Assembly;
             }
-            return s_methods.Where(m => !game.Contains(m)).ToList();
+            return s_methods.Where(m => m.DeclaringType.Assembly == LockedTmpe).ToList();
         }
 
         private static void AddDeclared(Type type, string[] names)
