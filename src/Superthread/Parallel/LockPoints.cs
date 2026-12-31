@@ -66,8 +66,7 @@ namespace Superthread.Parallel
 
         private static readonly HashSet<MethodBase> s_methods = new HashSet<MethodBase>();
 
-        // Null when TM:PE was not loaded yet when the locks were installed, as when it is subscribed to
-        // with the game open.
+        // Null until CollectTmpe finds TM:PE.
         public static Assembly LockedTmpe { get; private set; }
 
         public static bool IsLockPoint(MethodBase method) => s_methods.Contains(method);
@@ -75,6 +74,7 @@ namespace Superthread.Parallel
         public static List<MethodBase> Collect()
         {
             s_methods.Clear();
+            LockedTmpe = null;
             var names = new HashSet<string>(AiMethodNames);
 
             foreach (var type in AllTypes())
@@ -87,6 +87,12 @@ namespace Superthread.Parallel
             foreach (var entry in GameMethods)
                 AddDeclared(entry.Key, entry.Value);
 
+            return s_methods.ToList();
+        }
+
+        public static List<MethodBase> CollectTmpe()
+        {
+            var game = new HashSet<MethodBase>(s_methods);
             foreach (var entry in TmpeMethods)
             {
                 var type = AccessTools.TypeByName(entry.Key);
@@ -94,8 +100,7 @@ namespace Superthread.Parallel
                 AddDeclared(type, entry.Value);
                 LockedTmpe = type.Assembly;
             }
-
-            return s_methods.ToList();
+            return s_methods.Where(m => !game.Contains(m)).ToList();
         }
 
         private static void AddDeclared(Type type, string[] names)
